@@ -10,7 +10,6 @@ import {
   TableCell,
   TableContainer,
   TableHead,
-  TablePagination,
   TableRow,
   Typography,
   useMediaQuery,
@@ -22,6 +21,7 @@ import { ErrorAlert } from '../../components/common/error-alert'
 import { PlusIcon, RefreshIcon } from '../../components/common/icons'
 import { PageHeader } from '../../components/common/page-header'
 import { PageLoader } from '../../components/common/page-loader'
+import { PaginationBar } from '../../components/common/pagination-bar'
 import { UserBadge } from '../../components/common/user-badge'
 import { CreateUserDialog } from '../../components/users/create-user-dialog'
 import { ChangeRoleDialog, ResetPasswordDialog, UserStatusDialog } from '../../components/users/user-action-dialogs'
@@ -218,27 +218,16 @@ export function UsersPage() {
             </Stack>
           )}
 
-          <Paper elevation={0} sx={{ border: '1px solid', borderColor: 'divider' }}>
-            <TablePagination
-              component="div"
-              count={data.totalElements}
-              page={page}
-              onPageChange={(_, nextPage) => setPage(nextPage)}
-              rowsPerPage={size}
-              onRowsPerPageChange={(e) => {
-                setSize(Number(e.target.value))
-                setPage(0)
-              }}
-              rowsPerPageOptions={[10, 20, 50]}
-              sx={{
-                '& .MuiTablePagination-toolbar': {
-                  flexWrap: 'wrap',
-                  justifyContent: { xs: 'center', sm: 'flex-end' },
-                  gap: 1,
-                },
-              }}
-            />
-          </Paper>
+          <PaginationBar
+            count={data.totalElements}
+            page={page}
+            size={size}
+            onPageChange={setPage}
+            onSizeChange={(nextSize) => {
+              setSize(nextSize)
+              setPage(0)
+            }}
+          />
         </Stack>
       ) : null}
 

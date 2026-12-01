@@ -103,3 +103,27 @@ export function RefreshIcon(props: SvgIconProps) {
     </SvgIcon>
   )
 }
+
+export function SearchIcon(props: SvgIconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z" />
+    </SvgIcon>
+  )
+}
+
+export function MenuIcon(props: SvgIconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M4 6.5h16a1 1 0 1 1 0 2H4a1 1 0 1 1 0-2zm0 4.5h16a1 1 0 1 1 0 2H4a1 1 0 1 1 0-2zm0 4.5h16a1 1 0 1 1 0 2H4a1 1 0 1 1 0-2z" />
+    </SvgIcon>
+  )
+}
+
+export function ChevronRightIcon(props: SvgIconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M9.3 6.3a1 1 0 0 1 1.4 0l5 5a1 1 0 0 1 0 1.4l-5 5a1 1 0 1 1-1.4-1.4L13.6 12 9.3 7.7a1 1 0 0 1 0-1.4z" />
+    </SvgIcon>
+  )
+}
