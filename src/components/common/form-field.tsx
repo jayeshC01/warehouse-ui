@@ -8,6 +8,7 @@ type FormFieldProps = {
   value: string
   onChange: (value: string) => void
   error?: string
+  helperText?: string
   type?: 'text' | 'password' | 'number'
   autoComplete?: string
   autoFocus?: boolean
@@ -24,6 +25,7 @@ export function FormField({
   value,
   onChange,
   error,
+  helperText,
   type = 'text',
   autoComplete,
   autoFocus,
@@ -45,7 +47,7 @@ export function FormField({
       required={required}
       disabled={disabled}
       error={Boolean(error)}
-      helperText={error}
+      helperText={error ?? helperText}
       fullWidth
       slotProps={{
         htmlInput: { maxLength },

@@ -79,3 +79,27 @@ export function LogoutIcon(props: SvgIconProps) {
     </SvgIcon>
   )
 }
+
+export function PlusIcon(props: SvgIconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M19 11h-6V5h-2v6H5v2h6v6h2v-6h6z" />
+    </SvgIcon>
+  )
+}
+
+export function CloseIcon(props: SvgIconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6z" />
+    </SvgIcon>
+  )
+}
+
+export function RefreshIcon(props: SvgIconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M17.6 6.4A8 8 0 1 0 19.7 14h-2.1a6 6 0 1 1-1.4-6.2L13 11h7V4l-2.4 2.4z" />
+    </SvgIcon>
+  )
+}

@@ -1,12 +1,11 @@
 import { Box, Typography } from '@mui/material'
+import { FLOOR_CODES, TRANSFER_LOCATION } from '../../lib/floor'
 import { floorColors } from '../../lib/theme'
 
-const COLUMNS = ['A', 'B', 'C', 'D', 'E']
-const ROWS = [5, 4, 3, 2, 1]
 const OCCUPIED = new Set(['B2', 'C4', 'D1', 'E3', 'A4', 'C2', 'E5', 'B5', 'D3', 'A2'])
 
 function cellStyle(code: string) {
-  if (code === 'A1') return { bg: 'rgba(217,119,6,0.22)', border: floorColors.transfer, dot: '#fbbf24' }
+  if (code === TRANSFER_LOCATION) return { bg: 'rgba(217,119,6,0.22)', border: floorColors.transfer, dot: '#fbbf24' }
   if (OCCUPIED.has(code)) return { bg: 'rgba(220,38,38,0.18)', border: 'rgba(248,113,113,0.55)', dot: '#f87171' }
   return { bg: 'rgba(22,163,74,0.16)', border: 'rgba(74,222,128,0.45)', dot: '#4ade80' }
 }
@@ -26,39 +25,36 @@ export function FloorPreview() {
           backdropFilter: 'blur(4px)',
         }}
       >
-        {ROWS.flatMap((row) =>
-          COLUMNS.map((column) => {
-            const code = `${column}${row}`
-            const style = cellStyle(code)
-            return (
+        {FLOOR_CODES.map((code) => {
+          const style = cellStyle(code)
+          return (
+            <Box
+              key={code}
+              sx={{
+                aspectRatio: '1',
+                borderRadius: 1.5,
+                bgcolor: style.bg,
+                border: `1px solid ${style.border}`,
+                position: 'relative',
+                display: 'grid',
+                placeItems: 'center',
+              }}
+            >
+              <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.8)' }}>{code}</Typography>
               <Box
-                key={code}
                 sx={{
-                  aspectRatio: '1',
-                  borderRadius: 1.5,
-                  bgcolor: style.bg,
-                  border: `1px solid ${style.border}`,
-                  position: 'relative',
-                  display: 'grid',
-                  placeItems: 'center',
+                  position: 'absolute',
+                  top: 5,
+                  right: 5,
+                  width: 6,
+                  height: 6,
+                  borderRadius: '50%',
+                  bgcolor: style.dot,
                 }}
-              >
-                <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.8)' }}>{code}</Typography>
-                <Box
-                  sx={{
-                    position: 'absolute',
-                    top: 5,
-                    right: 5,
-                    width: 6,
-                    height: 6,
-                    borderRadius: '50%',
-                    bgcolor: style.dot,
-                  }}
-                />
-              </Box>
-            )
-          }),
-        )}
+              />
+            </Box>
+          )
+        })}
       </Box>
       <Box sx={{ display: 'flex', gap: 2.5, mt: 2, flexWrap: 'wrap' }}>
         <LegendItem color="#4ade80" label="Free" />
