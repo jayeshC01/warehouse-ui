@@ -4,17 +4,29 @@ import type { Role } from '../../lib/use-auth'
 
 export type NavItem = {
   label: string
-  shortLabel?: string
+  description: string
   path: string
   icon: ReactNode
   roles?: Role[]
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { label: 'Warehouse map', shortLabel: 'Map', path: '/', icon: <GridIcon /> },
-  { label: 'Shuttle', path: '/shuttle', icon: <ShuttleIcon /> },
-  { label: 'Dashboard', path: '/dashboard', icon: <ChartIcon />, roles: ['ADMIN', 'AUDITOR'] },
-  { label: 'Users', path: '/users', icon: <UsersIcon />, roles: ['ADMIN'] },
+  { label: 'Warehouse map', description: 'Live 5 × 5 floor, load & unload', path: '/', icon: <GridIcon /> },
+  { label: 'Shuttle', description: 'Identifier, status and battery', path: '/shuttle', icon: <ShuttleIcon /> },
+  {
+    label: 'Dashboard',
+    description: 'Occupancy counts, chart & search',
+    path: '/dashboard',
+    icon: <ChartIcon />,
+    roles: ['ADMIN', 'AUDITOR'],
+  },
+  {
+    label: 'Users',
+    description: 'Create accounts, roles & access',
+    path: '/users',
+    icon: <UsersIcon />,
+    roles: ['ADMIN'],
+  },
 ]
 
 export function navItemsFor(role: Role) {

@@ -1,6 +1,6 @@
 import { Box, useMediaQuery, useTheme } from '@mui/material'
 import { Outlet } from 'react-router-dom'
-import { MOBILE_BOTTOM_NAV_HEIGHT, MobileBottomNav, MobileTopBar } from './mobile-nav'
+import { MobileTopBar } from './mobile-nav'
 import { Sidebar } from './sidebar'
 
 export function AppShell() {
@@ -21,12 +21,11 @@ export function AppShell() {
             mx: 'auto',
             px: { xs: 2, sm: 3, md: 5 },
             pt: { xs: 2.5, md: 5 },
-            pb: { xs: `${MOBILE_BOTTOM_NAV_HEIGHT + 24}px`, md: 5 },
+            pb: { xs: 3, md: 5 },
           }}
         >
           <Outlet />
         </Box>
-        {!isDesktop && <MobileBottomNav />}
       </Box>
     </Box>
   )
