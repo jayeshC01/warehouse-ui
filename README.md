@@ -20,7 +20,7 @@ again (opening the health check link wakes it).
 | | |
 |---|---|
 | UI repository | https://github.com/jayeshC01/warehouse-ui |
-| API repository | https://github.com/jayeshC01/warehouse-api ([setup README](https://github.com/jayeshC01/warehouse-api#readme)) |
+| API repository | https://github.com/jayeshC01/warehouse-api ([setup README at the submitted commit](https://github.com/jayeshC01/warehouse-api/blob/42ff34eb649cf3ae4a36b73606d337d491a4eff2/README.md)) |
 | Design and decisions | [DESIGN.md](DESIGN.md) |
 | AI usage | [AI_USAGE.md](AI_USAGE.md) |
 
@@ -139,7 +139,7 @@ request. The UI shows it under each error, so a failure seen in the browser lead
 | Retried requests answered from the stored response | `Replayed the response` |
 
 The full log format and every log type are in the
-[API README → Logging](https://github.com/jayeshC01/warehouse-api#logging).
+[API README → Logging](https://github.com/jayeshC01/warehouse-api/blob/42ff34eb649cf3ae4a36b73606d337d491a4eff2/README.md#logging).
 
 ## Repository structure
 

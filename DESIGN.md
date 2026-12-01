@@ -1,7 +1,7 @@
 # Design
 
 Warehouse management system: a React + TypeScript UI ([warehouse-ui](https://github.com/jayeshC01/warehouse-ui))
-and a Django REST Framework API ([warehouse-api](https://github.com/jayeshC01/warehouse-api#readme)).
+and a Django REST Framework API ([warehouse-api](https://github.com/jayeshC01/warehouse-api/blob/42ff34eb649cf3ae4a36b73606d337d491a4eff2/README.md)).
 Each point states the approach I chose and why it suits this case.
 
 ## 1. Interpretation of the brief
