@@ -19,6 +19,8 @@ export function MapPage() {
   const { user } = useAuth()
   const theme = useTheme()
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'), { noSsr: true })
+  // Side by side only on wide screens; on tablets the details sit below the grid
+  const isWide = useMediaQuery(theme.breakpoints.up('lg'), { noSsr: true })
   const queryClient = useQueryClient()
 
   const canOperate = user?.role === 'ADMIN' || user?.role === 'TECHNICIAN'
@@ -136,7 +138,7 @@ export function MapPage() {
             <Box
               sx={{
                 display: 'grid',
-                gridTemplateColumns: { xs: '1fr', md: '1.35fr 0.95fr' },
+                gridTemplateColumns: { xs: '1fr', lg: '1.35fr 0.95fr' },
                 gap: 3,
                 alignItems: 'start',
               }}
@@ -144,7 +146,7 @@ export function MapPage() {
               <FloorGrid locations={locations} selectedCode={selectedCode} onSelect={handleSelectLocation} />
 
               {isDesktop && (
-                <Box sx={{ position: 'sticky', top: 24 }}>
+                <Box sx={isWide ? { position: 'sticky', top: 24 } : undefined}>
                   <LocationDetails
                     location={selectedLocation}
                     canOperate={canOperate}

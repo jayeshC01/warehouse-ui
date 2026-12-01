@@ -127,6 +127,7 @@ export function FloorGrid({ locations, selectedCode, onSelect }: FloorGridProps)
 
               <Box sx={{ minWidth: 0 }}>
                 <Typography
+                  noWrap
                   sx={{
                     fontSize: { xs: 10, sm: 11 },
                     fontWeight: 600,
