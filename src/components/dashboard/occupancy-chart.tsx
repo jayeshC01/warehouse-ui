@@ -1,8 +1,9 @@
-import { Box, Paper, Typography } from '@mui/material'
+import { Box } from '@mui/material'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { DashboardData } from '../../lib/dashboard-api'
 import { formatShortDate } from '../../lib/format'
 import { floorColors } from '../../lib/theme'
+import { SectionCard } from '../common/section-card'
 
 export function OccupancyChart({ data }: { data: DashboardData }) {
   const chartData = data.history.map((day, index) => ({
@@ -11,13 +12,10 @@ export function OccupancyChart({ data }: { data: DashboardData }) {
   }))
 
   return (
-    <Paper elevation={0} sx={{ p: { xs: 2, sm: 3 }, border: '1px solid', borderColor: 'divider' }}>
-      <Typography variant="h6" component="h2">
-        Seven-day occupancy and free capacity
-      </Typography>
-      <Typography color="text.secondary" sx={{ fontSize: 13, mt: 0.5, mb: 2.5 }}>
-        End-of-day in-stock pallets in warehouse time (IST). Today shows the live count.
-      </Typography>
+    <SectionCard
+      title="Seven-day occupancy and free capacity"
+      subtitle="End-of-day in-stock pallets in warehouse time (IST). Today shows the live count."
+    >
 
       <Box aria-label="Seven-day occupancy chart" sx={{ width: '100%', height: 280 }}>
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
@@ -38,6 +36,6 @@ export function OccupancyChart({ data }: { data: DashboardData }) {
           </BarChart>
         </ResponsiveContainer>
       </Box>
-    </Paper>
+    </SectionCard>
   )
 }

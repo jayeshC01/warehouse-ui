@@ -1,5 +1,5 @@
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography } from '@mui/material'
-import { type FormEvent, type ReactNode, useState } from 'react'
+import { MenuItem, TextField } from '@mui/material'
+import { type FormEvent, useState } from 'react'
 import { ApiError } from '../../lib/api-client'
 import { ROLE_LABELS } from '../../lib/use-auth'
 import {
@@ -11,51 +11,9 @@ import {
   setUserBlocked,
   validatePassword,
 } from '../../lib/users-api'
-import { ErrorAlert } from '../common/error-alert'
+import { FormDialog, FormDialogBody } from '../common/form-dialog'
 import { PasswordField } from '../common/form-field'
 import { LockIcon } from '../common/icons'
-
-type ActionShellProps = {
-  title: string
-  confirmLabel: string
-  confirmColor?: 'primary' | 'error' | 'success'
-  submitting: boolean
-  error: unknown
-  onClose: () => void
-  onSubmit: (event: FormEvent) => void
-  children: ReactNode
-}
-
-function ActionDialogShell({
-  title,
-  confirmLabel,
-  confirmColor = 'primary',
-  submitting,
-  error,
-  onClose,
-  onSubmit,
-  children,
-}: ActionShellProps) {
-  return (
-    <form noValidate onSubmit={onSubmit}>
-      <DialogTitle>{title}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 0.5 }}>
-          <ErrorAlert error={error} />
-          {children}
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5 }}>
-        <Button onClick={onClose} disabled={submitting}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="contained" color={confirmColor} loading={submitting}>
-          {confirmLabel}
-        </Button>
-      </DialogActions>
-    </form>
-  )
-}
 
 function useVersionedAction(onConflict: () => void) {
   const [submitting, setSubmitting] = useState(false)
@@ -91,9 +49,9 @@ export function ChangeRoleDialog({
   onConflict: () => void
 }) {
   return (
-    <Dialog open={Boolean(user)} onClose={onClose} fullWidth maxWidth="xs">
+    <FormDialog open={Boolean(user)} onClose={onClose}>
       {user && <ChangeRoleForm key={`${user.id}-${user.version}`} user={user} onClose={onClose} onUpdated={onUpdated} onConflict={onConflict} />}
-    </Dialog>
+    </FormDialog>
   )
 }
 
@@ -121,17 +79,19 @@ function ChangeRoleForm({
   }
 
   return (
-    <ActionDialogShell
+    <FormDialogBody
       title={`Change role for ${user.username}`}
       confirmLabel="Save role"
+      description={
+        <>
+          Current role: <strong>{ROLE_LABELS[user.role]}</strong>. Changes apply immediately on the user&apos;s next request.
+        </>
+      }
       submitting={submitting}
       error={error}
       onClose={onClose}
       onSubmit={handleSubmit}
     >
-      <Typography color="text.secondary" sx={{ fontSize: 14 }}>
-        Current role: <strong>{ROLE_LABELS[user.role]}</strong>. Changes apply immediately on the user&apos;s next request.
-      </Typography>
       <TextField
         select
         label="New role"
@@ -147,7 +107,7 @@ function ChangeRoleForm({
           </MenuItem>
         ))}
       </TextField>
-    </ActionDialogShell>
+    </FormDialogBody>
   )
 }
 
@@ -163,9 +123,9 @@ export function ResetPasswordDialog({
   onConflict: () => void
 }) {
   return (
-    <Dialog open={Boolean(user)} onClose={onClose} fullWidth maxWidth="xs">
+    <FormDialog open={Boolean(user)} onClose={onClose}>
       {user && <ResetPasswordForm key={`${user.id}-${user.version}`} user={user} onClose={onClose} onReset={onReset} onConflict={onConflict} />}
-    </Dialog>
+    </FormDialog>
   )
 }
 
@@ -197,17 +157,15 @@ function ResetPasswordForm({
   }
 
   return (
-    <ActionDialogShell
+    <FormDialogBody
       title={`Reset password for ${user.username}`}
       confirmLabel="Reset password"
+      description={`Ends all active sessions for ${user.username}.`}
       submitting={submitting}
       error={error}
       onClose={onClose}
       onSubmit={handleSubmit}
     >
-      <Typography color="text.secondary" sx={{ fontSize: 14 }}>
-        Ends all active sessions for {user.username}.
-      </Typography>
       <PasswordField
         label="New password"
         name="password"
@@ -222,7 +180,7 @@ function ResetPasswordForm({
         disabled={submitting}
         startIcon={<LockIcon fontSize="small" />}
       />
-    </ActionDialogShell>
+    </FormDialogBody>
   )
 }
 
@@ -238,9 +196,9 @@ export function UserStatusDialog({
   onConflict: () => void
 }) {
   return (
-    <Dialog open={Boolean(user)} onClose={onClose} fullWidth maxWidth="xs">
+    <FormDialog open={Boolean(user)} onClose={onClose}>
       {user && <UserStatusForm key={`${user.id}-${user.version}`} user={user} onClose={onClose} onUpdated={onUpdated} onConflict={onConflict} />}
-    </Dialog>
+    </FormDialog>
   )
 }
 
@@ -267,20 +225,19 @@ function UserStatusForm({
   }
 
   return (
-    <ActionDialogShell
+    <FormDialogBody
       title={willBlock ? `Block ${user.username}?` : `Unblock ${user.username}?`}
       confirmLabel={willBlock ? 'Block user' : 'Unblock user'}
       confirmColor={willBlock ? 'error' : 'primary'}
+      description={
+        willBlock
+          ? `Blocking signs ${user.username} out immediately and prevents sign-in until unblocked. Past pallet records keep their username.`
+          : `Restores sign-in access for ${user.username} with their ${ROLE_LABELS[user.role]} role.`
+      }
       submitting={submitting}
       error={error}
       onClose={onClose}
       onSubmit={handleSubmit}
-    >
-      <Typography color="text.secondary" sx={{ fontSize: 14, lineHeight: 1.6 }}>
-        {willBlock
-          ? `Blocking signs ${user.username} out immediately and prevents sign-in until unblocked. Past pallet records keep their username.`
-          : `Restores sign-in access for ${user.username} with their ${ROLE_LABELS[user.role]} role.`}
-      </Typography>
-    </ActionDialogShell>
+    />
   )
 }

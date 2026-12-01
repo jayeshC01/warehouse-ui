@@ -1,4 +1,5 @@
-import { Paper, TablePagination } from '@mui/material'
+import { TablePagination } from '@mui/material'
+import { SectionCard } from './section-card'
 
 type PaginationBarProps = {
   count: number
@@ -10,7 +11,7 @@ type PaginationBarProps = {
 
 export function PaginationBar({ count, page, size, onPageChange, onSizeChange }: PaginationBarProps) {
   return (
-    <Paper elevation={0} sx={{ border: '1px solid', borderColor: 'divider' }}>
+    <SectionCard padding={0}>
       <TablePagination
         component="div"
         count={count}
@@ -27,6 +28,6 @@ export function PaginationBar({ count, page, size, onPageChange, onSizeChange }:
           },
         }}
       />
-    </Paper>
+    </SectionCard>
   )
 }

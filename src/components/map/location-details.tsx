@@ -1,10 +1,12 @@
-import { Alert, Box, Button, Chip, Divider, IconButton, Paper, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, Divider, IconButton, Stack, Typography } from '@mui/material'
 import { useState } from 'react'
 import { formatWarehouseTime } from '../../lib/format'
-import { floorColors } from '../../lib/theme'
+import type { StatusTone } from '../../lib/theme'
 import type { LocationCell } from '../../lib/warehouse-api'
 import { ErrorAlert } from '../common/error-alert'
 import { CloseIcon, PlusIcon } from '../common/icons'
+import { SectionCard } from '../common/section-card'
+import { StatusPill } from '../common/status-pill'
 
 type LocationDetailsProps = {
   location: LocationCell | null
@@ -44,7 +46,7 @@ export function LocationDetails({
     if (location.type === 'TRANSFER') {
       return (
         <Stack spacing={2}>
-          <HeaderRow code={location.code} chipLabel="Transfer point" chipBg={floorColors.transferSoft} chipColor="#92400e" onClose={onClose} />
+          <HeaderRow code={location.code} chipLabel="Transfer point" tone="warning" onClose={onClose} />
           <Typography color="text.secondary" sx={{ fontSize: 14, lineHeight: 1.6 }}>
             A1 is the warehouse entry and exit point. Loaded pallets enter through A1 into a storage cell, and unloaded
             pallets leave stock through A1.
@@ -56,7 +58,7 @@ export function LocationDetails({
     if (!location.occupied || !location.pallet) {
       return (
         <Stack spacing={2.5}>
-          <HeaderRow code={location.code} chipLabel="Free" chipBg={floorColors.freeSoft} chipColor="#166534" onClose={onClose} />
+          <HeaderRow code={location.code} chipLabel="Free" tone="success" onClose={onClose} />
           <Typography color="text.secondary" sx={{ fontSize: 14, lineHeight: 1.6 }}>
             This storage location is empty and ready to receive a pallet transferred from A1.
           </Typography>
@@ -78,7 +80,7 @@ export function LocationDetails({
 
     return (
       <Stack spacing={2}>
-        <HeaderRow code={location.code} chipLabel="Occupied" chipBg={floorColors.occupiedSoft} chipColor="#991b1b" onClose={onClose} />
+        <HeaderRow code={location.code} chipLabel="Occupied" tone="danger" onClose={onClose} />
 
         <Box>
           <Typography variant="h6" component="h2">
@@ -150,30 +152,26 @@ export function LocationDetails({
   if (embedded) return content
 
   return (
-    <Paper elevation={0} sx={{ p: 3, border: '1px solid', borderColor: 'divider' }}>
-      {content}
-    </Paper>
+    <SectionCard padding={3}>{content}</SectionCard>
   )
 }
 
 function HeaderRow({
   code,
   chipLabel,
-  chipBg,
-  chipColor,
+  tone,
   onClose,
 }: {
   code: string
   chipLabel: string
-  chipBg: string
-  chipColor: string
+  tone: StatusTone
   onClose?: () => void
 }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography sx={{ fontSize: 18, fontWeight: 700 }}>{code}</Typography>
-        <Chip label={chipLabel} size="small" sx={{ bgcolor: chipBg, color: chipColor, fontWeight: 600 }} />
+        <StatusPill label={chipLabel} tone={tone} />
       </Box>
       {onClose && (
         <IconButton aria-label="Close details" size="small" onClick={onClose}>

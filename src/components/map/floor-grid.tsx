@@ -1,7 +1,9 @@
-import { Box, ButtonBase, Paper, Typography } from '@mui/material'
+import { Box, ButtonBase, Typography } from '@mui/material'
 import { FLOOR_CODES } from '../../lib/floor'
 import { floorColors } from '../../lib/theme'
 import type { LocationCell } from '../../lib/warehouse-api'
+import { Legend } from '../common/legend'
+import { SectionCard } from '../common/section-card'
 
 type FloorGridProps = {
   locations: LocationCell[]
@@ -47,12 +49,15 @@ export function FloorGrid({ locations, selectedCode, onSelect }: FloorGridProps)
   const byCode = new Map(locations.map((loc) => [loc.code, loc]))
 
   return (
-    <Paper elevation={0} sx={{ p: { xs: 1.5, sm: 2.5 }, border: '1px solid', borderColor: 'divider' }}>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 1.5, sm: 2.5 }, mb: 2 }}>
-        <LegendItem color={floorColors.free} label="Free" />
-        <LegendItem color={floorColors.occupied} label="Occupied" />
-        <LegendItem color={floorColors.transfer} label="A1 Transfer point" />
-      </Box>
+    <SectionCard padding={{ xs: 1.5, sm: 2.5 }}>
+      <Legend
+        sx={{ mb: 2 }}
+        items={[
+          { color: floorColors.free, label: 'Free' },
+          { color: floorColors.occupied, label: 'Occupied' },
+          { color: floorColors.transfer, label: 'A1 Transfer point' },
+        ]}
+      />
 
       <Box
         role="grid"
@@ -150,15 +155,6 @@ export function FloorGrid({ locations, selectedCode, onSelect }: FloorGridProps)
           )
         })}
       </Box>
-    </Paper>
-  )
-}
-
-function LegendItem({ color, label }: { color: string; label: string }) {
-  return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-      <Box aria-hidden sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: color, flexShrink: 0 }} />
-      <Typography sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 500 }}>{label}</Typography>
-    </Box>
+    </SectionCard>
   )
 }

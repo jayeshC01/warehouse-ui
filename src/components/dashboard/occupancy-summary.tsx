@@ -1,6 +1,7 @@
-import { Box, LinearProgress, Paper, Typography } from '@mui/material'
+import { Box, LinearProgress, Typography } from '@mui/material'
 import type { DashboardData } from '../../lib/dashboard-api'
 import { floorColors } from '../../lib/theme'
+import { SectionCard } from '../common/section-card'
 
 export function OccupancySummary({ data }: { data: DashboardData }) {
   return (
@@ -13,7 +14,7 @@ export function OccupancySummary({ data }: { data: DashboardData }) {
     >
       <StatCard label="Occupied" value={String(data.occupied)} hint={`of ${data.capacity} storage slots`} dotColor={floorColors.occupied} />
       <StatCard label="Free capacity" value={String(data.free)} hint="available for load" dotColor={floorColors.free} />
-      <Paper elevation={0} sx={{ p: 2.5, border: '1px solid', borderColor: 'divider' }}>
+      <SectionCard padding={2.5}>
         <Typography sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 500 }}>Occupancy</Typography>
         <Typography variant="h4" component="p" sx={{ mt: 0.75, fontSize: { xs: 26, md: 30 } }}>
           {data.occupancyPercent}%
@@ -30,7 +31,7 @@ export function OccupancySummary({ data }: { data: DashboardData }) {
             '& .MuiLinearProgress-bar': { borderRadius: 3, bgcolor: 'primary.main' },
           }}
         />
-      </Paper>
+      </SectionCard>
       <StatCard label="Total capacity" value={String(data.capacity)} hint="A2–E5 storage · A1 transfer" />
     </Box>
   )
@@ -38,7 +39,7 @@ export function OccupancySummary({ data }: { data: DashboardData }) {
 
 function StatCard({ label, value, hint, dotColor }: { label: string; value: string; hint: string; dotColor?: string }) {
   return (
-    <Paper elevation={0} sx={{ p: 2.5, border: '1px solid', borderColor: 'divider' }}>
+    <SectionCard padding={2.5}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         {dotColor && <Box aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: dotColor, flexShrink: 0 }} />}
         <Typography sx={{ fontSize: 13, color: 'text.secondary', fontWeight: 500 }}>{label}</Typography>
@@ -47,6 +48,6 @@ function StatCard({ label, value, hint, dotColor }: { label: string; value: stri
         {value}
       </Typography>
       <Typography sx={{ mt: 0.75, fontSize: 12, color: 'text.secondary' }}>{hint}</Typography>
-    </Paper>
+    </SectionCard>
   )
 }

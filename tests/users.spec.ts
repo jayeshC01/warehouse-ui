@@ -1,38 +1,9 @@
-import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
-
-const apiBaseUrl = (
-  process.env.API_BASE_URL ||
-  process.env.VITE_API_BASE_URL ||
-  process.env.REACT_APP_API_BASE_URL ||
-  'http://127.0.0.1:8000'
-).replace(/\/+$/, '')
-
-function credentials(role: 'ADMIN' | 'AUDITOR' | 'TECHNICIAN') {
-  const username = process.env[`EVAL_${role}_USERNAME`]
-  const password = process.env[`EVAL_${role}_PASSWORD`]
-  if (!username || !password) throw new Error(`Set EVAL_${role}_USERNAME and EVAL_${role}_PASSWORD`)
-  return { username, password }
-}
-
-async function signInAs(page: Page, username: string, password: string) {
-  await page.goto('/login')
-  await page.getByLabel('Username').fill(username)
-  await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-}
+import { expect, type Page, test } from '@playwright/test'
+import { apiBaseUrl, apiLogin, credentials, openFromMenu, signIn, signInAs } from './support.ts'
 
 async function signInAdminAndOpenUsers(page: Page) {
-  const { username, password } = credentials('ADMIN')
-  await signInAs(page, username, password)
-  await expect(page.getByRole('heading', { name: 'Warehouse map' })).toBeVisible()
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' }).click()
-  await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible()
-}
-
-async function apiLoginAdmin(request: APIRequestContext) {
-  const res = await request.post(`${apiBaseUrl}/api/auth/login/`, { data: credentials('ADMIN') })
-  expect(res.ok()).toBeTruthy()
-  return (await res.json()) as { token: string }
+  await signIn(page, 'ADMIN')
+  await openFromMenu(page, 'Users')
 }
 
 test('admin creates user, changes role, resets password, blocks and unblocks', async ({ page }) => {
@@ -96,7 +67,7 @@ test('admin creates user, changes role, resets password, blocks and unblocks', a
 })
 
 test('stale user update shows conflict alert and refreshes the user row', async ({ page, request }) => {
-  const { token } = await apiLoginAdmin(request)
+  const { token } = await apiLogin(request, 'ADMIN')
   const suffix = Date.now().toString(36)
   const username = `pw_stale_${suffix}`
   const createRes = await request.post(`${apiBaseUrl}/api/users/`, {

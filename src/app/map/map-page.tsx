@@ -1,10 +1,10 @@
-import { Alert, Box, Button, Drawer, Stack, useMediaQuery, useTheme } from '@mui/material'
+import { Alert, Box, Button, Drawer, useMediaQuery, useTheme } from '@mui/material'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { ErrorAlert } from '../../components/common/error-alert'
-import { PlusIcon, RefreshIcon } from '../../components/common/icons'
+import { PlusIcon } from '../../components/common/icons'
 import { PageHeader } from '../../components/common/page-header'
-import { PageLoader } from '../../components/common/page-loader'
+import { QueryContent } from '../../components/common/query-content'
+import { RefreshButton } from '../../components/common/refresh-button'
 import { FloorGrid } from '../../components/map/floor-grid'
 import { LoadPalletDialog } from '../../components/map/load-pallet-dialog'
 import { LocationDetails } from '../../components/map/location-details'
@@ -114,14 +114,7 @@ export function MapPage() {
         subtitle={subtitle}
         actions={
           <>
-            <Button
-              variant="outlined"
-              startIcon={<RefreshIcon />}
-              onClick={() => locationsQuery.refetch()}
-              disabled={locationsQuery.isFetching}
-            >
-              Refresh
-            </Button>
+            <RefreshButton onClick={() => locationsQuery.refetch()} refreshing={locationsQuery.isFetching} />
             {canOperate && (
               <Button variant="contained" startIcon={<PlusIcon />} onClick={() => openLoadDialog()} disabled={!locationsQuery.data}>
                 Load pallet
@@ -131,46 +124,41 @@ export function MapPage() {
         }
       />
 
-      {locationsQuery.isLoading ? (
-        <PageLoader fullScreen={false} />
-      ) : locationsQuery.isError && !locationsQuery.data ? (
-        <Box sx={{ maxWidth: 520 }}>
-          <ErrorAlert error={locationsQuery.error} onRetry={() => locationsQuery.refetch()} />
-        </Box>
-      ) : (
-        <Stack spacing={2.5}>
-          {locationsQuery.isError && <ErrorAlert error={locationsQuery.error} />}
-          {successMessage && (
-            <Alert severity="success" onClose={() => setSuccessMessage(null)}>
-              {successMessage}
-            </Alert>
-          )}
-
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: '1fr', md: '1.35fr 0.95fr' },
-              gap: 3,
-              alignItems: 'start',
-            }}
-          >
-            <FloorGrid locations={locations} selectedCode={selectedCode} onSelect={handleSelectLocation} />
-
-            {isDesktop && (
-              <Box sx={{ position: 'sticky', top: 24 }}>
-                <LocationDetails
-                  location={selectedLocation}
-                  canOperate={canOperate}
-                  onRequestLoad={(code) => openLoadDialog(code)}
-                  onUnload={handleUnload}
-                  unloading={unloading}
-                  unloadError={unloadError}
-                />
-              </Box>
+      <QueryContent query={locationsQuery}>
+        {() => (
+          <>
+            {successMessage && (
+              <Alert severity="success" onClose={() => setSuccessMessage(null)}>
+                {successMessage}
+              </Alert>
             )}
-          </Box>
-        </Stack>
-      )}
+
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', md: '1.35fr 0.95fr' },
+                gap: 3,
+                alignItems: 'start',
+              }}
+            >
+              <FloorGrid locations={locations} selectedCode={selectedCode} onSelect={handleSelectLocation} />
+
+              {isDesktop && (
+                <Box sx={{ position: 'sticky', top: 24 }}>
+                  <LocationDetails
+                    location={selectedLocation}
+                    canOperate={canOperate}
+                    onRequestLoad={(code) => openLoadDialog(code)}
+                    onUnload={handleUnload}
+                    unloading={unloading}
+                    unloadError={unloadError}
+                  />
+                </Box>
+              )}
+            </Box>
+          </>
+        )}
+      </QueryContent>
 
       {!isDesktop && (
         <Drawer

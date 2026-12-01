@@ -1,6 +1,7 @@
 import { Box, Typography } from '@mui/material'
 import { FLOOR_CODES, TRANSFER_LOCATION } from '../../lib/floor'
 import { floorColors } from '../../lib/theme'
+import { Legend } from '../common/legend'
 
 const OCCUPIED = new Set(['B2', 'C4', 'D1', 'E3', 'A4', 'C2', 'E5', 'B5', 'D3', 'A2'])
 
@@ -56,20 +57,15 @@ export function FloorPreview() {
           )
         })}
       </Box>
-      <Box sx={{ display: 'flex', gap: 2.5, mt: 2, flexWrap: 'wrap' }}>
-        <LegendItem color="#4ade80" label="Free" />
-        <LegendItem color="#f87171" label="Occupied" />
-        <LegendItem color="#fbbf24" label="A1 transfer point" />
-      </Box>
-    </Box>
-  )
-}
-
-function LegendItem({ color, label }: { color: string; label: string }) {
-  return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-      <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: color }} />
-      <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,0.72)' }}>{label}</Typography>
+      <Legend
+        inverted
+        sx={{ mt: 2 }}
+        items={[
+          { color: '#4ade80', label: 'Free' },
+          { color: '#f87171', label: 'Occupied' },
+          { color: '#fbbf24', label: 'A1 transfer point' },
+        ]}
+      />
     </Box>
   )
 }

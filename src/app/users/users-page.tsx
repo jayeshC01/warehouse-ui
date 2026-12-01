@@ -2,8 +2,6 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
-  Paper,
   Stack,
   Table,
   TableBody,
@@ -17,15 +15,16 @@ import {
 } from '@mui/material'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ErrorAlert } from '../../components/common/error-alert'
-import { PlusIcon, RefreshIcon } from '../../components/common/icons'
+import { PlusIcon } from '../../components/common/icons'
 import { PageHeader } from '../../components/common/page-header'
-import { PageLoader } from '../../components/common/page-loader'
 import { PaginationBar } from '../../components/common/pagination-bar'
+import { QueryContent } from '../../components/common/query-content'
+import { RefreshButton } from '../../components/common/refresh-button'
+import { SectionCard } from '../../components/common/section-card'
+import { StatusPill } from '../../components/common/status-pill'
 import { UserBadge } from '../../components/common/user-badge'
 import { CreateUserDialog } from '../../components/users/create-user-dialog'
 import { ChangeRoleDialog, ResetPasswordDialog, UserStatusDialog } from '../../components/users/user-action-dialogs'
-import { floorColors } from '../../lib/theme'
 import { ROLE_LABELS } from '../../lib/use-auth'
 import { fetchUsers, type ManagedUser, USERS_QUERY_KEY } from '../../lib/users-api'
 
@@ -37,18 +36,7 @@ type DialogState =
   | { type: 'status'; user: ManagedUser }
 
 function StatusChip({ status }: { status: ManagedUser['status'] }) {
-  const blocked = status === 'BLOCKED'
-  return (
-    <Chip
-      label={blocked ? 'Blocked' : 'Active'}
-      size="small"
-      sx={{
-        fontWeight: 600,
-        bgcolor: blocked ? floorColors.occupiedSoft : floorColors.freeSoft,
-        color: blocked ? '#991b1b' : '#166534',
-      }}
-    />
-  )
+  return status === 'BLOCKED' ? <StatusPill label="Blocked" tone="danger" /> : <StatusPill label="Active" tone="success" />
 }
 
 function UserActions({
@@ -101,10 +89,9 @@ export function UsersPage() {
     queryFn: () => fetchUsers(page, size),
   })
 
-  const data = usersQuery.data
-  const users = data?.content ?? []
-  const subtitle = data
-    ? `Create accounts, assign roles and manage access · ${data.totalElements} accounts`
+  const total = usersQuery.data?.totalElements
+  const subtitle = total !== undefined
+    ? `Create accounts, assign roles and manage access · ${total} accounts`
     : 'Create accounts, assign roles and manage access.'
 
   function invalidateUsers() {
@@ -124,14 +111,7 @@ export function UsersPage() {
         subtitle={subtitle}
         actions={
           <>
-            <Button
-              variant="outlined"
-              startIcon={<RefreshIcon />}
-              onClick={() => usersQuery.refetch()}
-              disabled={usersQuery.isFetching}
-            >
-              Refresh
-            </Button>
+            <RefreshButton onClick={() => usersQuery.refetch()} refreshing={usersQuery.isFetching} />
             <Button
               variant="contained"
               startIcon={<PlusIcon />}
@@ -146,90 +126,87 @@ export function UsersPage() {
         }
       />
 
-      {usersQuery.isLoading ? (
-        <PageLoader fullScreen={false} />
-      ) : usersQuery.isError && !data ? (
-        <Box sx={{ maxWidth: 520 }}>
-          <ErrorAlert error={usersQuery.error} onRetry={() => usersQuery.refetch()} />
-        </Box>
-      ) : data ? (
-        <Stack spacing={2.5}>
-          {usersQuery.isError && <ErrorAlert error={usersQuery.error} />}
-          {successMessage && (
-            <Alert severity="success" onClose={() => setSuccessMessage(null)}>
-              {successMessage}
-            </Alert>
-          )}
+      <QueryContent query={usersQuery}>
+        {(data) => (
+          <>
+            {successMessage && (
+              <Alert severity="success" onClose={() => setSuccessMessage(null)}>
+                {successMessage}
+              </Alert>
+            )}
 
-          {isDesktop ? (
-            <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid', borderColor: 'divider' }}>
-              <Table aria-label="Users">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>User</TableCell>
-                    <TableCell>Role</TableCell>
-                    <TableCell>Status</TableCell>
-                    <TableCell align="right">Actions</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {users.map((u) => (
-                    <TableRow key={u.id} data-user={u.username}>
-                      <TableCell>
-                        <UserBadge user={u} showRole={false} />
-                      </TableCell>
-                      <TableCell>{ROLE_LABELS[u.role]}</TableCell>
-                      <TableCell>
+            {isDesktop ? (
+              <SectionCard padding={0} sx={{ overflow: 'hidden' }}>
+                <TableContainer>
+                  <Table aria-label="Users">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>User</TableCell>
+                        <TableCell>Role</TableCell>
+                        <TableCell>Status</TableCell>
+                        <TableCell align="right">Actions</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {data.content.map((u) => (
+                        <TableRow key={u.id} data-user={u.username}>
+                          <TableCell>
+                            <UserBadge user={u} showRole={false} />
+                          </TableCell>
+                          <TableCell>{ROLE_LABELS[u.role]}</TableCell>
+                          <TableCell>
+                            <StatusChip status={u.status} />
+                          </TableCell>
+                          <TableCell align="right">
+                            <UserActions
+                              user={u}
+                              onSelectDialog={(next) => {
+                                setSuccessMessage(null)
+                                setDialog(next)
+                              }}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </SectionCard>
+            ) : (
+              <Stack spacing={1.5}>
+                {data.content.map((u) => (
+                  <SectionCard key={u.id} data-user={u.username} padding={2}>
+                    <Stack spacing={1.5}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+                        <UserBadge user={u} />
                         <StatusChip status={u.status} />
-                      </TableCell>
-                      <TableCell align="right">
-                        <UserActions
-                          user={u}
-                          onSelectDialog={(next) => {
-                            setSuccessMessage(null)
-                            setDialog(next)
-                          }}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          ) : (
-            <Stack spacing={1.5}>
-              {users.map((u) => (
-                <Paper key={u.id} data-user={u.username} elevation={0} sx={{ p: 2, border: '1px solid', borderColor: 'divider' }}>
-                  <Stack spacing={1.5}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
-                      <UserBadge user={u} />
-                      <StatusChip status={u.status} />
-                    </Box>
-                    <UserActions
-                      user={u}
-                      onSelectDialog={(next) => {
-                        setSuccessMessage(null)
-                        setDialog(next)
-                      }}
-                    />
-                  </Stack>
-                </Paper>
-              ))}
-            </Stack>
-          )}
+                      </Box>
+                      <UserActions
+                        user={u}
+                        onSelectDialog={(next) => {
+                          setSuccessMessage(null)
+                          setDialog(next)
+                        }}
+                      />
+                    </Stack>
+                  </SectionCard>
+                ))}
+              </Stack>
+            )}
 
-          <PaginationBar
-            count={data.totalElements}
-            page={page}
-            size={size}
-            onPageChange={setPage}
-            onSizeChange={(nextSize) => {
-              setSize(nextSize)
-              setPage(0)
-            }}
-          />
-        </Stack>
-      ) : null}
+            <PaginationBar
+              count={data.totalElements}
+              page={page}
+              size={size}
+              onPageChange={setPage}
+              onSizeChange={(nextSize) => {
+                setSize(nextSize)
+                setPage(0)
+              }}
+            />
+          </>
+        )}
+      </QueryContent>
 
       <CreateUserDialog
         open={dialog.type === 'create'}

@@ -45,3 +45,13 @@ export const theme = createTheme({
     },
   },
 })
+
+export type StatusTone = 'success' | 'danger' | 'warning' | 'info' | 'neutral'
+
+export const statusTones: Record<StatusTone, { bg: string; color: string }> = {
+  success: { bg: floorColors.freeSoft, color: '#166534' },
+  danger: { bg: floorColors.occupiedSoft, color: '#991b1b' },
+  warning: { bg: floorColors.transferSoft, color: '#92400e' },
+  info: { bg: 'rgba(30,64,175,0.1)', color: '#1e40af' },
+  neutral: { bg: '#e2e8f0', color: '#475569' },
+}

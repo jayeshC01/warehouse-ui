@@ -1,8 +1,8 @@
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography } from '@mui/material'
+import { Alert, MenuItem, TextField } from '@mui/material'
 import { type FormEvent, useRef, useState } from 'react'
 import { ApiError, newIdempotencyKey } from '../../lib/api-client'
 import { loadPallet, type LocationCell } from '../../lib/warehouse-api'
-import { ErrorAlert } from '../common/error-alert'
+import { FormDialog, FormDialogBody } from '../common/form-dialog'
 import { FormField } from '../common/form-field'
 
 type LoadPalletDialogProps = {
@@ -35,8 +35,7 @@ function isSingleLineText(value: string): boolean {
 
 export function LoadPalletDialog({ open, locations, initialLocation, onClose, onLoaded, onConflict }: LoadPalletDialogProps) {
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      {open && (
+    <FormDialog open={open} onClose={onClose}>
         <LoadPalletForm
           locations={locations}
           initialLocation={initialLocation}
@@ -44,8 +43,7 @@ export function LoadPalletDialog({ open, locations, initialLocation, onClose, on
           onLoaded={onLoaded}
           onConflict={onConflict}
         />
-      )}
-    </Dialog>
+    </FormDialog>
   )
 }
 
@@ -133,16 +131,17 @@ function LoadPalletForm({
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit}>
-      <DialogTitle>Load pallet</DialogTitle>
-      <DialogContent>
-        <Typography color="text.secondary" sx={{ fontSize: 14, mb: 2 }}>
-          Palletises at A1 and transfers immediately to the selected storage location.
-        </Typography>
-
-        <Stack spacing={2}>
+    <FormDialogBody
+      title="Load pallet"
+      description="Palletises at A1 and transfers immediately to the selected storage location."
+      confirmLabel="Load pallet"
+      confirmDisabled={!hasFreeLocation}
+      submitting={submitting}
+      error={error}
+      onClose={onClose}
+      onSubmit={handleSubmit}
+    >
           {!hasFreeLocation && <Alert severity="warning">All 24 storage locations are currently occupied.</Alert>}
-          <ErrorAlert error={error} />
 
           <FormField
             label="Pallet number"
@@ -218,16 +217,6 @@ function LoadPalletForm({
               </MenuItem>
             ))}
           </TextField>
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5 }}>
-        <Button onClick={onClose} disabled={submitting}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="contained" loading={submitting} disabled={!hasFreeLocation}>
-          Load pallet
-        </Button>
-      </DialogActions>
-    </form>
+    </FormDialogBody>
   )
 }

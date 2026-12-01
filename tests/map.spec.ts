@@ -1,33 +1,9 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
+import { apiBaseUrl, apiLogin, type Role, signIn } from './support.ts'
 
-const apiBaseUrl = (
-  process.env.API_BASE_URL ||
-  process.env.VITE_API_BASE_URL ||
-  process.env.REACT_APP_API_BASE_URL ||
-  'http://127.0.0.1:8000'
-).replace(/\/+$/, '')
-
-function credentials(role: 'ADMIN' | 'AUDITOR' | 'TECHNICIAN') {
-  const username = process.env[`EVAL_${role}_USERNAME`]
-  const password = process.env[`EVAL_${role}_PASSWORD`]
-  if (!username || !password) throw new Error(`Set EVAL_${role}_USERNAME and EVAL_${role}_PASSWORD`)
-  return { username, password }
-}
-
-async function signIn(page: Page, role: 'ADMIN' | 'AUDITOR' | 'TECHNICIAN') {
-  const { username, password } = credentials(role)
-  await page.goto('/login')
-  await page.getByLabel('Username').fill(username)
-  await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { name: 'Warehouse map' })).toBeVisible()
+async function signInToMap(page: Page, role: Role) {
+  await signIn(page, role)
   await expect(page.locator('[data-location]')).toHaveCount(25)
-}
-
-async function apiLogin(request: APIRequestContext, role: 'ADMIN' | 'AUDITOR' | 'TECHNICIAN') {
-  const res = await request.post(`${apiBaseUrl}/api/auth/login/`, { data: credentials(role) })
-  expect(res.ok()).toBeTruthy()
-  return (await res.json()) as { token: string }
 }
 
 async function cleanupLocation(request: APIRequestContext, token: string, code: string) {
@@ -44,7 +20,7 @@ async function cleanupLocation(request: APIRequestContext, token: string, code: 
 }
 
 test('map displays all 25 locations, A1 transfer point, legend and pallet details', async ({ page }) => {
-  await signIn(page, 'TECHNICIAN')
+  await signInToMap(page, 'TECHNICIAN')
 
   await expect(page.getByText('Free', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('Occupied', { exact: true }).first()).toBeVisible()
@@ -68,7 +44,7 @@ test('technician loads and unloads a pallet, persists across reload, and sees co
   page,
   request,
 }) => {
-  await signIn(page, 'TECHNICIAN')
+  await signInToMap(page, 'TECHNICIAN')
 
   const freeCells = page.locator('[data-state="free"]')
   const targetCode = await freeCells.nth(0).getAttribute('data-location')
@@ -134,7 +110,7 @@ test('technician loads and unloads a pallet, persists across reload, and sees co
 })
 
 test('auditor inspects map and pallet details without load or unload controls', async ({ page }) => {
-  await signIn(page, 'AUDITOR')
+  await signInToMap(page, 'AUDITOR')
 
   await expect(page.getByRole('button', { name: 'Load pallet' })).toHaveCount(0)
 
@@ -148,7 +124,7 @@ test('auditor inspects map and pallet details without load or unload controls', 
 })
 
 test('changes from another session appear within five seconds without reloading', async ({ page, request }) => {
-  await signIn(page, 'TECHNICIAN')
+  await signInToMap(page, 'TECHNICIAN')
 
   const targetCode = await page.locator('[data-state="free"]').first().getAttribute('data-location')
   if (!targetCode) throw new Error('Need a free storage location for live sync test')
@@ -188,7 +164,7 @@ test('changes from another session appear within five seconds without reloading'
 
 test('mobile viewport fits the 5x5 grid and opens cell details in a drawer', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await signIn(page, 'TECHNICIAN')
+  await signInToMap(page, 'TECHNICIAN')
 
   const gridBox = await page.getByRole('grid', { name: 'Warehouse floor grid' }).boundingBox()
   expect(gridBox).not.toBeNull()

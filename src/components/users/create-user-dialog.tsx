@@ -1,4 +1,4 @@
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography } from '@mui/material'
+import { MenuItem, TextField } from '@mui/material'
 import { type FormEvent, useRef, useState } from 'react'
 import { newIdempotencyKey } from '../../lib/api-client'
 import {
@@ -9,7 +9,7 @@ import {
   validatePassword,
   validateUsername,
 } from '../../lib/users-api'
-import { ErrorAlert } from '../common/error-alert'
+import { FormDialog, FormDialogBody } from '../common/form-dialog'
 import { FormField, PasswordField } from '../common/form-field'
 import { LockIcon, UserIcon } from '../common/icons'
 
@@ -26,9 +26,9 @@ type FieldErrors = {
 
 export function CreateUserDialog({ open, onClose, onCreated }: CreateUserDialogProps) {
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      {open && <CreateUserForm onClose={onClose} onCreated={onCreated} />}
-    </Dialog>
+    <FormDialog open={open} onClose={onClose}>
+      <CreateUserForm onClose={onClose} onCreated={onCreated} />
+    </FormDialog>
   )
 }
 
@@ -70,14 +70,15 @@ function CreateUserForm({ onClose, onCreated }: Omit<CreateUserDialogProps, 'ope
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit}>
-      <DialogTitle>Create user</DialogTitle>
-      <DialogContent>
-        <Typography color="text.secondary" sx={{ fontSize: 14, mb: 2 }}>
-          Create an auditor or technician account. Admin accounts cannot be added here.
-        </Typography>
-        <Stack spacing={2}>
-          <ErrorAlert error={error} />
+    <FormDialogBody
+      title="Create user"
+      description="Create an auditor or technician account. Admin accounts cannot be added here."
+      confirmLabel="Create user"
+      submitting={submitting}
+      error={error}
+      onClose={onClose}
+      onSubmit={handleSubmit}
+    >
           <FormField
             label="Username"
             name="username"
@@ -130,16 +131,6 @@ function CreateUserForm({ onClose, onCreated }: Omit<CreateUserDialogProps, 'ope
             disabled={submitting}
             startIcon={<LockIcon fontSize="small" />}
           />
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5 }}>
-        <Button onClick={onClose} disabled={submitting}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="contained" loading={submitting}>
-          Create user
-        </Button>
-      </DialogActions>
-    </form>
+    </FormDialogBody>
   )
 }

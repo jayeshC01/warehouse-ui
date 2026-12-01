@@ -1,9 +1,7 @@
 import {
   Box,
-  Chip,
   IconButton,
   InputAdornment,
-  Paper,
   Stack,
   Table,
   TableBody,
@@ -22,28 +20,17 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { fetchPallets, PALLETS_QUERY_KEY } from '../../lib/dashboard-api'
 import { formatWarehouseTime } from '../../lib/format'
-import { floorColors } from '../../lib/theme'
 import type { Pallet, PalletStatus } from '../../lib/warehouse-api'
-import { ErrorAlert } from '../common/error-alert'
 import { CloseIcon, SearchIcon } from '../common/icons'
-import { PageLoader } from '../common/page-loader'
 import { PaginationBar } from '../common/pagination-bar'
+import { QueryContent } from '../common/query-content'
+import { SectionCard } from '../common/section-card'
+import { StatusPill } from '../common/status-pill'
 
 type StatusFilter = 'ALL' | PalletStatus
 
 function PalletStatusChip({ status }: { status: PalletStatus }) {
-  const inStock = status === 'IN_STOCK'
-  return (
-    <Chip
-      label={inStock ? 'In stock' : 'Unloaded'}
-      size="small"
-      sx={{
-        fontWeight: 600,
-        bgcolor: inStock ? floorColors.freeSoft : '#e2e8f0',
-        color: inStock ? '#166534' : '#475569',
-      }}
-    />
-  )
+  return status === 'IN_STOCK' ? <StatusPill label="In stock" tone="success" /> : <StatusPill label="Unloaded" tone="neutral" />
 }
 
 function MovementCell({ by, at }: { by: string | null; at: string | null }) {
@@ -87,7 +74,6 @@ export function PalletLedger() {
   })
 
   const data = palletsQuery.data
-  const pallets = data?.content ?? []
 
   return (
     <Stack spacing={2}>
@@ -153,96 +139,94 @@ export function PalletLedger() {
         </Stack>
       </Box>
 
-      {palletsQuery.isLoading ? (
-        <PageLoader fullScreen={false} />
-      ) : palletsQuery.isError && !data ? (
-        <ErrorAlert error={palletsQuery.error} onRetry={() => palletsQuery.refetch()} />
-      ) : data ? (
-        <>
-          {palletsQuery.isError && <ErrorAlert error={palletsQuery.error} onRetry={() => palletsQuery.refetch()} />}
-
-          {pallets.length === 0 ? (
-            <Paper elevation={0} sx={{ p: 4, textAlign: 'center', border: '1px solid', borderColor: 'divider' }}>
-              <Typography color="text.secondary">No pallets match your current search or filter.</Typography>
-            </Paper>
-          ) : isDesktop ? (
-            <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid', borderColor: 'divider' }}>
-              <Table aria-label="Pallets">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Pallet</TableCell>
-                    <TableCell>Product</TableCell>
-                    <TableCell>Barcode</TableCell>
-                    <TableCell align="right">Qty</TableCell>
-                    <TableCell>Location</TableCell>
-                    <TableCell>Status</TableCell>
-                    <TableCell>Loaded</TableCell>
-                    <TableCell>Unloaded</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {pallets.map((p: Pallet) => (
-                    <TableRow key={p.id} data-pallet={p.palletNumber}>
-                      <TableCell sx={{ fontWeight: 600 }}>{p.palletNumber}</TableCell>
-                      <TableCell>{p.productName}</TableCell>
-                      <TableCell sx={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 13 }}>
-                        {p.barcode}
-                      </TableCell>
-                      <TableCell align="right">{p.quantity.toLocaleString('en-IN')}</TableCell>
-                      <TableCell sx={{ fontWeight: 600 }}>{p.locationCode}</TableCell>
-                      <TableCell>
+      <QueryContent query={palletsQuery} spacing={2}>
+        {(data) => (
+          <>
+            {data.content.length === 0 ? (
+              <SectionCard padding={4} sx={{ textAlign: 'center' }}>
+                <Typography color="text.secondary">No pallets match your current search or filter.</Typography>
+              </SectionCard>
+            ) : isDesktop ? (
+              <SectionCard padding={0} sx={{ overflow: 'hidden' }}>
+                <TableContainer>
+                  <Table aria-label="Pallets">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Pallet</TableCell>
+                        <TableCell>Product</TableCell>
+                        <TableCell>Barcode</TableCell>
+                        <TableCell align="right">Qty</TableCell>
+                        <TableCell>Location</TableCell>
+                        <TableCell>Status</TableCell>
+                        <TableCell>Loaded</TableCell>
+                        <TableCell>Unloaded</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {data.content.map((p: Pallet) => (
+                        <TableRow key={p.id} data-pallet={p.palletNumber}>
+                          <TableCell sx={{ fontWeight: 600 }}>{p.palletNumber}</TableCell>
+                          <TableCell>{p.productName}</TableCell>
+                          <TableCell sx={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 13 }}>
+                            {p.barcode}
+                          </TableCell>
+                          <TableCell align="right">{p.quantity.toLocaleString('en-IN')}</TableCell>
+                          <TableCell sx={{ fontWeight: 600 }}>{p.locationCode}</TableCell>
+                          <TableCell>
+                            <PalletStatusChip status={p.status} />
+                          </TableCell>
+                          <TableCell>
+                            <MovementCell by={p.loadedBy} at={p.loadedAt} />
+                          </TableCell>
+                          <TableCell>
+                            <MovementCell by={p.unloadedBy} at={p.unloadedAt} />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </SectionCard>
+            ) : (
+              <Stack spacing={1.5}>
+                {data.content.map((p: Pallet) => (
+                  <SectionCard key={p.id} data-pallet={p.palletNumber} padding={2}>
+                    <Stack spacing={1}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+                        <Typography sx={{ fontWeight: 700, fontSize: 15 }}>{p.palletNumber}</Typography>
                         <PalletStatusChip status={p.status} />
-                      </TableCell>
-                      <TableCell>
-                        <MovementCell by={p.loadedBy} at={p.loadedAt} />
-                      </TableCell>
-                      <TableCell>
-                        <MovementCell by={p.unloadedBy} at={p.unloadedAt} />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          ) : (
-            <Stack spacing={1.5}>
-              {pallets.map((p: Pallet) => (
-                <Paper key={p.id} data-pallet={p.palletNumber} elevation={0} sx={{ p: 2, border: '1px solid', borderColor: 'divider' }}>
-                  <Stack spacing={1}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-                      <Typography sx={{ fontWeight: 700, fontSize: 15 }}>{p.palletNumber}</Typography>
-                      <PalletStatusChip status={p.status} />
-                    </Box>
-                    <Typography sx={{ fontSize: 14 }}>{p.productName}</Typography>
-                    <Typography color="text.secondary" sx={{ fontSize: 13 }}>
-                      Location {p.locationCode} · Qty {p.quantity.toLocaleString('en-IN')} · {p.barcode}
-                    </Typography>
-                    <Typography color="text.secondary" sx={{ fontSize: 12 }}>
-                      Loaded by {p.loadedBy} ({formatWarehouseTime(p.loadedAt)})
-                    </Typography>
-                    {p.unloadedBy && p.unloadedAt && (
-                      <Typography color="text.secondary" sx={{ fontSize: 12 }}>
-                        Unloaded by {p.unloadedBy} ({formatWarehouseTime(p.unloadedAt)})
+                      </Box>
+                      <Typography sx={{ fontSize: 14 }}>{p.productName}</Typography>
+                      <Typography color="text.secondary" sx={{ fontSize: 13 }}>
+                        Location {p.locationCode} · Qty {p.quantity.toLocaleString('en-IN')} · {p.barcode}
                       </Typography>
-                    )}
-                  </Stack>
-                </Paper>
-              ))}
-            </Stack>
-          )}
+                      <Typography color="text.secondary" sx={{ fontSize: 12 }}>
+                        Loaded by {p.loadedBy} ({formatWarehouseTime(p.loadedAt)})
+                      </Typography>
+                      {p.unloadedBy && p.unloadedAt && (
+                        <Typography color="text.secondary" sx={{ fontSize: 12 }}>
+                          Unloaded by {p.unloadedBy} ({formatWarehouseTime(p.unloadedAt)})
+                        </Typography>
+                      )}
+                    </Stack>
+                  </SectionCard>
+                ))}
+              </Stack>
+            )}
 
-          <PaginationBar
-            count={data.totalElements}
-            page={page}
-            size={size}
-            onPageChange={setPage}
-            onSizeChange={(nextSize) => {
-              setSize(nextSize)
-              setPage(0)
-            }}
-          />
-        </>
-      ) : null}
+            <PaginationBar
+              count={data.totalElements}
+              page={page}
+              size={size}
+              onPageChange={setPage}
+              onSizeChange={(nextSize) => {
+                setSize(nextSize)
+                setPage(0)
+              }}
+            />
+          </>
+        )}
+      </QueryContent>
     </Stack>
   )
 }

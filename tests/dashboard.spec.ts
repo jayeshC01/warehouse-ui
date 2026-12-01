@@ -1,38 +1,5 @@
-import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
-
-const apiBaseUrl = (
-  process.env.API_BASE_URL ||
-  process.env.VITE_API_BASE_URL ||
-  process.env.REACT_APP_API_BASE_URL ||
-  'http://127.0.0.1:8000'
-).replace(/\/+$/, '')
-
-function credentials(role: 'ADMIN' | 'AUDITOR' | 'TECHNICIAN') {
-  const username = process.env[`EVAL_${role}_USERNAME`]
-  const password = process.env[`EVAL_${role}_PASSWORD`]
-  if (!username || !password) throw new Error(`Set EVAL_${role}_USERNAME and EVAL_${role}_PASSWORD`)
-  return { username, password }
-}
-
-async function signIn(page: Page, role: 'ADMIN' | 'AUDITOR' | 'TECHNICIAN') {
-  const { username, password } = credentials(role)
-  await page.goto('/login')
-  await page.getByLabel('Username').fill(username)
-  await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { name: 'Warehouse map' })).toBeVisible()
-}
-
-async function openDashboard(page: Page) {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Dashboard' }).click()
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
-}
-
-async function apiLogin(request: APIRequestContext, role: 'ADMIN' | 'AUDITOR' | 'TECHNICIAN') {
-  const res = await request.post(`${apiBaseUrl}/api/auth/login/`, { data: credentials(role) })
-  expect(res.ok()).toBeTruthy()
-  return (await res.json()) as { token: string }
-}
+import { expect, test } from '@playwright/test'
+import { apiBaseUrl, apiLogin, openFromMenu, signIn } from './support.ts'
 
 test('auditor views occupancy counts, 7-day chart, recent activity and searches pallets', async ({ page, request }) => {
   const { token } = await apiLogin(request, 'AUDITOR')
@@ -48,7 +15,7 @@ test('auditor views occupancy counts, 7-day chart, recent activity and searches 
   }
 
   await signIn(page, 'AUDITOR')
-  await openDashboard(page)
+  await openFromMenu(page, 'Dashboard')
 
   await expect(page.getByText(`${dashboard.occupancyPercent}%`)).toBeVisible()
   await expect(page.getByText(`of ${dashboard.capacity} storage slots`)).toBeVisible()
@@ -81,7 +48,7 @@ test('dashboard updates counts and recent activity after warehouse operations', 
   if (!freeCell) throw new Error('Need a free storage cell for dashboard live update test')
 
   await signIn(page, 'AUDITOR')
-  await openDashboard(page)
+  await openFromMenu(page, 'Dashboard')
 
   const suffix = Date.now().toString(36).toUpperCase()
   const palletNumber = `DASH-${suffix}`
