@@ -25,6 +25,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => onUnauthorized(null)
   }, [signOutLocally])
 
+  // Keep tabs in step: a logout or a different sign-in in another tab applies here too
+  useEffect(() => {
+    function handleStorage(event: StorageEvent) {
+      if (event.key !== tokenStore.key) return
+      queryClient.clear()
+      if (!event.newValue) {
+        setUser(null)
+        setNotice('You were signed out in another tab.')
+        return
+      }
+      apiRequest<User>('/api/auth/me/').then(setUser, () => undefined)
+    }
+    window.addEventListener('storage', handleStorage)
+    return () => window.removeEventListener('storage', handleStorage)
+  }, [queryClient])
+
   // Restore the session after a page reload
   useEffect(() => {
     if (!tokenStore.get()) return

@@ -16,6 +16,7 @@ export class ApiError extends Error {
 }
 
 export const tokenStore = {
+  key: TOKEN_KEY,
   get: () => localStorage.getItem(TOKEN_KEY),
   set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
   clear: () => localStorage.removeItem(TOKEN_KEY),
@@ -42,7 +43,9 @@ export function newIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()
   }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+  // randomUUID needs a secure context; getRandomValues works over plain HTTP too
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 type RequestOptions = {
