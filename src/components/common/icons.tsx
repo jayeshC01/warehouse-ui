@@ -39,3 +39,43 @@ export function WarehouseIcon(props: SvgIconProps) {
     </SvgIcon>
   )
 }
+
+export function GridIcon(props: SvgIconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M3 3h5v5H3V3zm6.5 0h5v5h-5V3zM16 3h5v5h-5V3zM3 9.5h5v5H3v-5zm6.5 0h5v5h-5v-5zm6.5 0h5v5h-5v-5zM3 16h5v5H3v-5zm6.5 0h5v5h-5v-5zm6.5 0h5v5h-5v-5z" />
+    </SvgIcon>
+  )
+}
+
+export function ShuttleIcon(props: SvgIconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M4 6h11l5 5v6h-2a3 3 0 0 1-6 0H9a3 3 0 0 1-6 0H2V8a2 2 0 0 1 2-2zm10.2 2H14v3h4.2l-4-3zM6 15.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z" />
+    </SvgIcon>
+  )
+}
+
+export function ChartIcon(props: SvgIconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M4 20V10h3v10H4zm6.5 0V4h3v16h-3zM17 20v-7h3v7h-3z" />
+    </SvgIcon>
+  )
+}
+
+export function UsersIcon(props: SvgIconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3.3 0-7 1.7-7 4.5V20h14v-2.5C16 14.7 12.3 13 9 13zm7.5-2a3.5 3.5 0 1 0-1.3-6.7 5.9 5.9 0 0 1 0 6.4c.4.2.8.3 1.3.3zm1.4 2.1c1.3.9 2.1 2.4 2.1 4.4V20h3v-2.5c0-2.3-2.4-3.9-5.1-4.4z" />
+    </SvgIcon>
+  )
+}
+
+export function LogoutIcon(props: SvgIconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5v-2H5V5h5V3zm6.6 4.4-1.4 1.4 2.2 2.2H9v2h8.4l-2.2 2.2 1.4 1.4L21.2 12l-4.6-4.6z" />
+    </SvgIcon>
+  )
+}
