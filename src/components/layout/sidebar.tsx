@@ -4,8 +4,8 @@ import { brandGradient } from '../../lib/theme'
 import { useAuth } from '../../lib/use-auth'
 import { BrandLogo } from '../common/brand-logo'
 import { LogoutIcon } from '../common/icons'
+import { UserBadge } from '../common/user-badge'
 import { navItemsFor } from './nav-items'
-import { UserBadge } from './user-badge'
 
 export const SIDEBAR_WIDTH = 248
 

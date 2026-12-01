@@ -17,8 +17,8 @@ import { brandGradient } from '../../lib/theme'
 import { useAuth } from '../../lib/use-auth'
 import { BrandLogo } from '../common/brand-logo'
 import { LogoutIcon } from '../common/icons'
+import { UserAvatar, UserBadge } from '../common/user-badge'
 import { navItemsFor } from './nav-items'
-import { UserAvatar, UserBadge } from './user-badge'
 
 export const MOBILE_TOP_BAR_HEIGHT = 64
 export const MOBILE_BOTTOM_NAV_HEIGHT = 64
