@@ -27,15 +27,18 @@ test('auditor views occupancy counts, 7-day chart, recent activity and searches 
   await expect(page.locator('[data-pallet="DEMO-0001"]')).toBeVisible()
   await expect(page.getByText('1 matching records')).toBeVisible()
 
-  await page.getByRole('button', { name: 'Clear search' }).click()
+  // Search for specific seed pallets so earlier runs' pallets can't push them off page one
   const filterGroup = page.getByRole('group', { name: 'Pallet status filter' })
+  await page.getByLabel('Search pallets').fill('DEMO-0021')
   await filterGroup.getByRole('button', { name: 'Unloaded' }).click()
   await expect(page.locator('[data-pallet="DEMO-0021"]')).toBeVisible()
-  await expect(page.locator('[data-pallet="DEMO-0001"]')).toHaveCount(0)
-
   await filterGroup.getByRole('button', { name: 'In stock' }).click()
-  await expect(page.locator('[data-pallet="DEMO-0001"]')).toBeVisible()
   await expect(page.locator('[data-pallet="DEMO-0021"]')).toHaveCount(0)
+
+  await page.getByLabel('Search pallets').fill('DEMO-0001')
+  await expect(page.locator('[data-pallet="DEMO-0001"]')).toBeVisible()
+  await filterGroup.getByRole('button', { name: 'Unloaded' }).click()
+  await expect(page.locator('[data-pallet="DEMO-0001"]')).toHaveCount(0)
 })
 
 test('dashboard updates counts and recent activity after warehouse operations', async ({ page, request }) => {

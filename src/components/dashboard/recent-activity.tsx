@@ -19,7 +19,13 @@ export function RecentActivity({ events }: { events: ActivityEvent[] }) {
             return (
               <Box
                 key={`${event.type}-${event.palletNumber}-${event.at}-${index}`}
-                sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1.5 }}
+                sx={{
+                  display: 'flex',
+                  flexDirection: { xs: 'column', sm: 'row' },
+                  alignItems: { xs: 'stretch', sm: 'flex-start' },
+                  justifyContent: 'space-between',
+                  gap: { xs: 0.5, sm: 1.5 },
+                }}
               >
                 <Box sx={{ minWidth: 0 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
@@ -31,11 +37,14 @@ export function RecentActivity({ events }: { events: ActivityEvent[] }) {
                       {isLoad ? `→ ${event.locationCode}` : `from ${event.locationCode}`}
                     </Typography>
                   </Box>
-                  <Typography noWrap color="text.secondary" sx={{ fontSize: 13, mt: 0.5 }}>
+                  <Typography
+                    color="text.secondary"
+                    sx={{ fontSize: 13, mt: 0.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: { xs: 'normal', sm: 'nowrap' } }}
+                  >
                     {event.productName} · by {event.by}
                   </Typography>
                 </Box>
-                <Typography sx={{ fontSize: 12, color: 'text.secondary', flexShrink: 0, textAlign: 'right' }}>
+                <Typography sx={{ fontSize: 12, color: 'text.secondary', flexShrink: 0, textAlign: { xs: 'left', sm: 'right' } }}>
                   {formatWarehouseTime(event.at)}
                 </Typography>
               </Box>

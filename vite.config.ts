@@ -1,6 +1,13 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
+// Optional local settings; variables already set in the shell (e.g. by the evaluator) win
+try {
+  process.loadEnvFile('.env.local')
+} catch {
+  // no .env.local
+}
+
 // The API address can arrive under several names (the evaluator supplies
 // VITE_API_BASE_URL, REACT_APP_API_BASE_URL and API_BASE_URL). Take the first
 // one that is set and bake it into the bundle as __API_BASE_URL__.
