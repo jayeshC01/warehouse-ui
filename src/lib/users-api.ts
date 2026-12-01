@@ -2,6 +2,8 @@ import { apiRequest, type PageResponse } from './api-client'
 import type { User } from './use-auth'
 
 export type AssignableRole = 'AUDITOR' | 'TECHNICIAN'
+// Admins can be created but not changed later
+export type CreatableRole = AssignableRole | 'ADMIN'
 
 export type ManagedUser = User & {
   version: number
@@ -10,12 +12,17 @@ export type ManagedUser = User & {
 export type CreateUserInput = {
   username: string
   password: string
-  role: AssignableRole
+  role: CreatableRole
 }
 
 export const ASSIGNABLE_ROLES: { value: AssignableRole; label: string }[] = [
   { value: 'TECHNICIAN', label: 'Technician' },
   { value: 'AUDITOR', label: 'Auditor' },
+]
+
+export const CREATABLE_ROLES: { value: CreatableRole; label: string }[] = [
+  ...ASSIGNABLE_ROLES,
+  { value: 'ADMIN', label: 'Admin' },
 ]
 
 export const USERS_QUERY_KEY = ['users'] as const

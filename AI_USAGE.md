@@ -1,6 +1,6 @@
 # AI usage
 
-> Covers the backend (warehouse-api) and the UI (warehouse-ui). Hosting will be added when it is done.
+> Covers the backend (warehouse-api), the UI (warehouse-ui) and hosting.
 
 ## Tools
 
@@ -10,188 +10,220 @@
 
 ## How the work was divided
 
-**I directed the work and made every design decision.** I set the goals one step at a time, pointed
-Claude at the structure and conventions to follow (my own Spring project, Sujalam Agro Foods), reviewed
-each step and asked for changes. When Claude raised options or risks, I decided which to take, changed
-them, or rejected them.
+**I gave the direction and the implementation ideas, and made every design decision.**
+- I set the goals one step at a time and guided the project structure completely.
+- For each feature I gave the implementation idea, discussed its pros and cons with Claude, and chose the
+  approach; when Claude raised other options or risks, I decided which to take, changed them or rejected them.
+- Once a feature was implemented, I made Claude run the code through multiple scenarios to find bugs, and had
+  every bug it found fixed and re-checked before approving the feature.
+- I reviewed each step and asked for changes before approving it.
 
-**Claude implemented.** It wrote the code, SQL migrations, tests, README and these drafts to my
-direction, ran the tests and live checks, and reported results back to me before I approved each commit.
-I approved every commit message, and nothing was pushed without my explicit go-ahead.
+**Claude implemented.** It wrote the code, SQL migrations, tests and drafts of these documents to my direction,
+ran the tests and live checks, and reported the results back to me before I approved each commit.
+
+Every point under "Decisions" below was decided this way: my direction, a discussion of the trade-offs,
+Claude's implementation, then scenario runs and fixes.
 
 ## Decisions I made and directions I gave
 
 ### Backend
 
-- **Structure**: mirror my Spring project. `model/{db,request,response,exception,constants}`, everything for
-  the filter chain under `security/`, `services/`, `resources/`, and a `config/` package. Separate request
-  and response classes so internal fields never reach the client.
-- **Database**: Flyway-style versioned SQL files instead of generated migrations: one file per table,
-  new versions for changes, applied files never edited. Fixed data (locations, shuttle) inserted in SQL;
-  demo accounts and sample history in the seed command.
-- **Authentication**: after comparing it with encrypting user details into the token, I chose opaque
-  tokens looked up in the database, with the user's role loaded into the security context on every request.
-- **Errors**: one global error handler class and a standard error body `{code, message, requestId}`, as in
-  my Spring project.
-- **Request tracing**: my idea to add a request logging filter that gives every request an ID, returns it
-  in the response and error body, and prints it on every log line, the same way I do it in my Spring
-  project.
-- **Login protection**: lock login for 1 minute after 3 failed attempts. Also asked how a different IP is
-  treated, and accepted the per-username-and-IP design.
-- **Users**: one admin only; explicit block/unblock endpoints; usernames case-insensitive (`RAVI` = `ravi`);
-  password errors must say exactly what is wrong; pagination wherever lists can grow.
-- **Integrity**: all update operations atomic (transactions, as with Spring's `@Transactional`), and
-  concurrency fixed straight away rather than deferred, including duplicate usernames and the password
-  reset vs login race.
-- **Locking**: I asked for optimistic and pessimistic locking so that two admins updating the same record
-  or performing the same operation can't overwrite each other's data. The user row is locked during a
-  change and a `version` check refuses updates made from an out-of-date screen (`409 USER_CHANGED`).
-- **Idempotency**: my idea. I asked whether duplicate requests from double-clicks or network retries could
-  repeat an operation and had `Idempotency-Key` support added, following the idempotency approach of my
-  Spring project's order endpoint.
-- **Operations**: a daily scheduler to clear expired tokens; audit logs of admin actions; logging of
-  failed logins; HTTP hardening; CI on every push.
-- **Production readiness**: I asked what would make the API closer to production grade, then used Claude to
-  build a production Docker image (gunicorn, non-root), make the lockout and rate limits work across
-  several server processes, add request rate limits, and add lint, dependency audit, coverage and
-  Dependabot to CI.
-- **Sessions**: accepted fixed 1-hour sessions, with the UI returning to login, rather than sliding expiry.
-- **Tests**: only tests for behaviour that matters, in one test file per feature. I rejected an
-  early version with 23 tests for one feature as testing implementation details.
-- **Style**: sparse, plain comments like my own code, no generated-looking explanations.
+- **Structure**: implemented a layered layout (`model/{db,request,response,exception,constants}`, `security/`,
+  `services/`, `resources/`, `config/`) with separate request and response classes. This gives every rule one
+  obvious place and keeps internal fields from ever reaching the client.
+- **Database**: implemented Flyway-style versioned SQL files instead of generated migrations: one file per
+  table, a new version for each change, and applied files never edited. Fixed data (locations, shuttle) is
+  inserted in SQL, while demo accounts and sample history come from the seed command. This makes the database
+  easy to change, shows exactly how the schema changed over time, and lets the same files run on SQLite and
+  PostgreSQL.
+- **Authentication**: I decided on opaque tokens stored (hashed) in the database instead of JWTs. Reason: a JWT's
+  strength is stateless checking, useful when many services verify tokens without a shared store. This is one
+  API on one database that needs logout, blocking and password reset to take effect immediately. With JWTs
+  that would need short-lived tokens plus refresh tokens, or a server-side denylist, so I avoided that extra
+  machinery: one indexed token lookup per request covers expiry, logout, password reset, blocking and role
+  changes, and meets every requirement more simply.
+- **Global error handling**: implemented one global error handler that catches every exception and returns a
+  standard error body `{code, message, requestId}`. This lets the UI show every failure the same way, keeps
+  stack traces out of responses and keeps the details in the log.
+- **Request tracing**: I directed that every request gets a request ID, returned in the response and error body
+  and printed on every log line, and that the UI shows it as "Reference" on errors. Reason: a user can report
+  that reference, and searching the logs for it shows every line of that one failing request.
+- **Login protection**: implemented a 1-minute lockout after 3 failed attempts, counted per username and IP.
+  This stops password guessing without letting a stranger lock a user out everywhere.
+- **Users**: implemented admin creation of other admins with admin accounts protected from changes, separate
+  block and unblock endpoints, case-insensitive usernames, password errors that name the rule broken, and
+  pagination on every growing list. This stops admins locking each other out, avoids look-alike accounts
+  (`RAVI` and `ravi`) and keeps lists fast as they grow.
+- **Integrity**: implemented one transaction per write and fixed concurrency straight away rather than
+  deferring it, including duplicate usernames and a password reset racing a login. This means a failure never
+  leaves half-done changes and simultaneous users can't corrupt data.
+- **Locking**: I directed both pessimistic and optimistic locking on user changes. The row lock
+  (`SELECT … FOR UPDATE`) queues the second of two simultaneous changes until the first commits; the `version`
+  check then refuses it (`409 USER_CHANGED`) because the version it loaded is now out of date. Reason: the lock
+  alone would only make the second change wait and then overwrite the first; with the version check, when two
+  admins change the same user at once, one succeeds and the other safely fails.
+- **Idempotency**: I directed `Idempotency-Key` support on load, unload and create user. The key is saved in
+  the same transaction as the operation; a duplicate gets the stored response back, and the same key with a
+  different request gets `422 IDEMPOTENCY_KEY_REUSED`. The request is compared by a hash of its parsed body
+  with sorted keys, so a retry with the same fields in another order is still the same request. Reason: a
+  double click or a retry after a lost response must not load a pallet twice or create two users.
+- **Historical chart**: I decided that history is calculated from the recorded pallet movements, not stored as
+  separate daily numbers. Reason: the chart always matches what really happened in the warehouse, and the same
+  data always gives the same values, so every point can be explained and reproduced.
+- **Operations**: implemented a daily cleanup job, audit logs of admin actions, logging of failed logins, HTTP
+  hardening and CI on every push. This keeps tables small, shows who did what and catches problems before they
+  reach users.
+- **Production readiness**: implemented a production Docker image (gunicorn, non-root), lockout and rate
+  limits shared across server processes, request rate limits, and lint, a dependency audit, coverage and
+  Dependabot in CI. This lets the API run safely with several workers and keeps its dependencies patched.
+- **Sessions**: implemented fixed 1-hour sessions, with the UI returning to login, rather than sliding expiry.
+  This keeps tokens short-lived and the logic simple.
+- **Tests**: implemented tests only for behaviour that matters, one test file per feature; an early version
+  with 23 tests for one feature was rejected as testing implementation details. This keeps the suite readable
+  and lets the code change without rewriting tests.
 
 ### UI
 
-- **Structure**: follow my Next.js project (sujalam-agro-foods-web): pages under `app/`, reusable pieces in
-  `components/common`, page-specific components in their own folders, API and auth code in `lib/`,
-  kebab-case file names. Kept this repo's Vite + MUI + React Query setup rather than Next.js and
-  Tailwind, copying only the folder structure.
-- **One page at a time**: login first, then the app shell, then each page, with a design I could look at
-  and approve before moving on. I asked for an attractive design that works on phones and desktops.
-- **Configured against my backend**: the API client follows the backend's error format
-  (`{code, message, requestId}`), the token header and the `Idempotency-Key` support, and shows the API's
-  own messages and the request ID on errors.
-- **Review against the brief**: Made Claude check every page against the brief, then split the parallel
-  session's two large commits into one commit per page with clear messages.
-- **Reusable components**: Used Claude to find repeated code and extract common components:
-  `StatusPill`, `FormDialog`, `QueryContent` (loading / error with retry / content), `SectionCard`,
-  `Legend`, `RefreshButton`, and a shared `tests/support.ts` for sign-in and API helpers.
-- **Frontend security review**: Used Claude to review the UI as an architect and a frontend security
-  developer (XSS and similar), list the risks, then fix the easy ones. I kept the header token in
-  `localStorage` (my earlier decision against cookies) and had it protected by a strict CSP instead.
-- **Playwright traces off**: traces record the auth header and typed passwords, and the brief says to keep
-  passwords out of test logs. I chose to keep them off entirely rather than add a switch.
+- **Structure**: implemented pages under `app/`, reusable pieces in `components/common`, page-specific
+  components in their own folders, API and auth code in `lib/` and kebab-case file names, on Vite, MUI and
+  React Query. This keeps pages thin and makes every piece easy to find.
+- **One page at a time**: implemented the login page first, then the app shell, then each page, with each
+  design approved before the next, and a design that works on phones and desktops. This allowed each page to
+  be reviewed properly and problems caught early.
+- **Connected to the backend**: implemented an API client that follows the backend's error format, token
+  header and `Idempotency-Key` support, and shows the API's own messages and request ID. This keeps the UI and
+  API consistent and makes every error traceable.
+- **Reusable components**: extracted common reusable components (`StatusPill`, `FormDialog`, `QueryContent`,
+  `SectionCard`, `Legend`, `RefreshButton`) and shared test helpers. This makes every dialog and card behave
+  the same, and a fix is made once.
+- **Frontend security**: implemented a strict Content-Security-Policy, clickjacking protection, security
+  headers, a bundled font and sign-out across tabs, then analysed the UI again for remaining risks such as XSS
+  and implemented the fixes feasible for now. The header token stays in `localStorage`, protected by the CSP.
+  This stops injected scripts from running or sending the token anywhere.
+- **Hosting**: chose Cloudflare (UI), Render (API) and Neon (database) on free plans; I created the accounts
+  and entered all secrets myself. This keeps hosting free and keeps the hosted passwords and database string
+  out of Claude's hands.
+- **Playwright traces off**: turned traces off entirely, because they record the auth header and typed
+  passwords. This keeps passwords out of test logs.
 
 ## How the output was checked
 
-After each feature implementation, made Claude run the implemented code on multiple scenarios to detect
-bugs and fix them, and approved the feature only after the fixes were re-checked.
+After each feature, I had Claude run the code through a set of scenarios to find bugs and fix them, and I
+approved the feature only after the fixes were re-checked.
 
 ### Backend
 
-- **Scenario runs**: Made Claude run a 117-check script against a fresh database, set up the way the
-  evaluator will set it up (`migrate`, then `seed_demo` twice), covering every endpoint, role, validation
-  rule and error code, plus a real 60-second lockout.
-- **Concurrency scenarios**: Made Claude run the implemented code with parallel requests on SQLite and PostgreSQL:
-  simultaneous loads and unloads of one cell, parallel creates of `name`/`NAME`, a password reset racing a
-  login, double-clicked requests with the same idempotency key, and two admin sessions changing the same
-  user at the same moment and from an out-of-date screen.
-- **Automated tests**: Used Claude to write 63 Django tests, including 7 threaded concurrency tests, and
-  made it run them on SQLite and PostgreSQL 17 (in Docker); GitHub Actions runs both on every push, with
-  lint, a dependency vulnerability audit and a 90% coverage minimum.
-- **Production mode**: Made Claude run the server with `DJANGO_ENV=production` to confirm the HTTPS
-  redirect, HSTS and that the health check still answers over plain HTTP.
-- I reviewed the code, the structure and every commit message before approving.
+- **Scenario runs**: Claude ran a 117-check script against a fresh database set up the way the evaluator sets
+  it up (`migrate`, then `seed_demo` twice). It covered every endpoint, role, validation rule and error code,
+  plus a real 60-second lockout.
+- **Concurrency scenarios**: Claude ran parallel requests on SQLite and PostgreSQL: simultaneous loads and
+  unloads of one cell, parallel creates of `name` and `NAME`, a password reset racing a login, double-clicked
+  requests with the same idempotency key, and two admins changing the same user at the same moment.
+- **Automated tests**: I had Claude write 66 Django tests, including 7 threaded concurrency tests, and run them
+  on SQLite and PostgreSQL 17 (in Docker). GitHub Actions runs both on every push, together with lint, a
+  dependency vulnerability audit and a 90% coverage minimum.
+- **Production mode**: Claude ran the server with `DJANGO_ENV=production` to confirm the HTTPS redirect and
+  HSTS, and that the health check still answers over plain HTTP.
+- **Review**: I reviewed the code, the structure and every commit message before approving.
 
 ### UI
 
-- **Playwright**: 19 end-to-end tests across login, map, shuttle, dashboard and users, run against the
-  real UI and API. Made Claude run the suite twice in a row on the same database to prove it is
-  repeatable, against both the dev server and the production build.
-- **Every page, role and screen size**: Made Claude render all pages for all three roles at phone
-  (390 px), tablet (768 px) and desktop (1440 px) sizes, 45 renders, checking the right page or redirect,
-  no horizontal scrolling, no console errors and that stock controls appear only for admin and technician.
-- **Phone flows**: side menu, location drawer with unload confirmation, load dialog with validation
-  errors, create-user dialog, checked from screenshots.
-- **Screenshot comparison after refactors**: after extracting the common components, made Claude compare
-  screenshots of every page and dialog with the previous ones to confirm nothing changed visually.
-- **Security checks on the production build**: headers present, no CSP violations on any page, fonts
-  served from the app itself, the app refuses to render inside a foreign iframe, and logout in one tab
-  signs out the others.
-- Type-check, lint and `npm audit` (0 vulnerabilities) before every commit.
-
+- **Playwright**: 26 end-to-end tests cover login, map, shuttle, dashboard, users and screen sizes against the
+  real UI and API. I had Claude run the suite twice on the same database, against both the dev server and the
+  production build, to prove it is repeatable.
+- **Every page, role and screen size**: Claude rendered every page for all three roles at phone (390 px),
+  tablet (768 px) and desktop (1440 px) sizes, 45 renders in all. Each was checked for the right page or
+  redirect, no horizontal scrolling and no console errors, and stock controls appeared only for admin and
+  technician.
+- **Phone flows**: Claude ran the side menu, the location drawer with unload confirmation, the load dialog
+  with validation errors and the create-user dialog on a phone-sized screen, and I checked them from
+  screenshots.
+- **Screenshot comparison after refactors**: after the common components were extracted, Claude compared
+  screenshots of every page and dialog with the previous ones to confirm nothing had changed visually.
+- **Security checks on the production build**: Claude confirmed that the headers were present, that no page
+  caused a CSP violation, that fonts were served from the app itself, that the app refused to render inside a
+  foreign iframe, and that logging out in one tab signed out the others.
+- **Before every commit**: Claude ran the type-check, lint and `npm audit`, which reported 0 vulnerabilities.
 
 ## Bugs detected in the scenario runs and fixed
 
+Each bug, then how it was fixed.
+
 ### Backend
 
-- The login rate limit could be bypassed by sending a fake `X-Forwarded-For` header on each attempt.
-  Reproduced live, fixed, re-tested.
-- Two parallel requests could create `race1` and `RACE1` (both got 201). Fixed with a case-insensitive
-  unique index; re-tested: 201 + 409.
-- A password reset could be beaten by a login already in progress. Fixed with row locks; verified on
-  PostgreSQL.
-- Unloading from a map that was a few seconds out of date could remove a different pallet. Fixed by
-  sending the id of the pallet the user saw (`409 PALLET_CHANGED`).
-- The browser would have blocked the `Idempotency-Key` header (CORS). Fixed and checked with a preflight
-  request.
-- The HTTPS redirect would have made hosting health checks fail. Exempted `/health/`; checked in
-  production mode.
-- The first sample history was a flat line and depended on the time of day the seed ran. Re-anchored to
-  fixed days so every setup gives the same chart.
-- Audit lines could be written before a transaction committed. Moved to `on_commit`.
+- **Lockout bypass with a fake `X-Forwarded-For` header**: a new fake IP on each attempt avoided the lockout.
+  Fixed by reading the client IP through DRF's `NUM_PROXIES` setting: locally the header is ignored and the real
+  connection address is used; when hosted, only the one trusted proxy's entry is used. Claude reproduced the
+  bypass live, then re-tested it after the fix.
+- **Duplicate usernames differing only in case**: two parallel requests created `race1` and `RACE1`, both
+  `201`. Fixed with a unique index on `LOWER(username)`, so the database rejects the second insert, which the
+  API turns into `409 USERNAME_TAKEN`; the re-test gave one `201` and one `409`.
+- **Password reset beaten by a login in progress**: a login running at the same moment as a reset could keep
+  a token the reset should have ended. Fixed by having both lock the user row (`SELECT … FOR UPDATE`), so they
+  run one after the other and the reset always revokes the login's token; verified on PostgreSQL.
+- **Unload from an out-of-date map**: a map a few seconds old could unload a different pallet. Fixed by sending
+  the id of the pallet the user saw; the API compares it with the pallet in the locked row and answers
+  `409 PALLET_CHANGED` if they differ.
+- **`Idempotency-Key` blocked by the browser**: CORS didn't list the header, so browsers would have refused to
+  send it. Fixed by adding it to `CORS_ALLOW_HEADERS`; checked with a preflight request.
+- **Health checks failing behind the HTTPS redirect**: hosts probe `/health/` over plain HTTP and would have
+  received a redirect. Fixed by exempting `/` and `/health/` from the redirect (`SECURE_REDIRECT_EXEMPT`);
+  checked in production mode.
+- **Sample history that changed with the time of day**: the first seed gave a flat line that depended on when
+  it ran. Fixed by anchoring every sample event to "N days ago at a fixed hour" relative to the seed day, so
+  every fresh setup shows the same chart (5, 8, 11, 8, 10, 12, 9).
+- **Audit lines for changes that rolled back**: an audit line could be written before its transaction
+  committed. Fixed by writing audit lines through `transaction.on_commit`, so they appear only once the change
+  is saved.
 
 ### UI
 
-- If another tab signed in as a different user, the first tab kept showing the old user and role while
-  sending the new user's token. Fixed by syncing tabs on the token change.
-- A dashboard test only passed on a fresh database: earlier runs' pallets pushed a seed pallet off the first
-  page. Rewritten to search for its pallets; now passes on repeated runs.
-- On phones, recent-activity rows were cramped and cut off usernames. The time now sits on its own line.
-- After the component refactor, the users table and pagination bar had extra padding (a responsive default
-  couldn't be overridden). Caught by the screenshot comparison and fixed.
-- Five test files had copied helpers that fell back to a different API address than the UI. Moved to one
-  shared helper that reads the address the same way as the UI.
-- `.env.example` said to copy it to `.env.local`, but neither the build nor Playwright read that file.
-  Fixed; shell variables still take priority.
+- **Stale user after a sign-in in another tab**: the first tab kept showing the old user and role while sending
+  the new user's token. Fixed by listening for the token changing in `localStorage` and reloading the current
+  user from `/api/auth/me/`.
+- **Dashboard test that needed a fresh database**: earlier runs' pallets pushed a seed pallet off the first
+  page. Fixed by searching for the specific seed pallets instead of relying on page 1; it now passes on repeated
+  runs.
+- **Cramped recent activity on phones**: rows cut off usernames. Fixed by moving the time onto its own line on
+  small screens and letting the description wrap.
+- **Extra padding after the component refactor**: the users table and pagination bar gained padding because a
+  responsive default couldn't be overridden. Caught by the screenshot comparison and fixed with a `padding`
+  option on the shared card component.
+- **Test helpers pointing at a different API address**: five test files had copied helpers that fell back to a
+  different address than the UI. Fixed by moving them into one shared helper that reads the address the same
+  way as the UI.
+- **Users test that failed on a busy database**: earlier runs had filled the first page of the users list, so a
+  new user landed on page 2. Fixed by naming test users so the newest sorts first; the suite then passed twice.
+- **`.env.local` ignored**: `.env.example` said to copy it to `.env.local`, but nothing read that file. Fixed by
+  loading it in the build and Playwright configs, with shell variables still taking priority.
 
 ### Frontend security fixes
 
-- No Content-Security-Policy: added a strict CSP (scripts only from the app, API calls only to the
-  configured API) as a backstop against XSS and token theft.
-- Clickjacking: the app can no longer be framed by another site (`frame-ancestors 'none'`,
-  `X-Frame-Options: DENY`).
-- Missing headers: added `nosniff`, `Referrer-Policy`, `Permissions-Policy` and HSTS.
-- Google Fonts sent every visitor's IP to Google: font now bundled with the app.
-- Playwright traces would have stored tokens and passwords: turned off.
-- Logout in one tab left other tabs showing data: tabs now sign out together.
-- The idempotency-key fallback used `Math.random`: now uses `crypto.getRandomValues`.
-
-## Corrections to Claude's work
-
-### Backend
-
-- Made Claude cut the test suite back to behaviour tests, with one test file per feature.
-- Made Claude match the structure of my project and rewrite comments in my style.
-- Made Claude replace a generic password error with messages naming the exact rule broken.
-- I first deferred the concurrency fixes, then decided they belonged in the core work and made Claude
-  implement them immediately.
-- Bugs in Claude's own test scripts were detected in the scenario runs and fixed: shell-quoting errors
-  (the API correctly rejected the malformed JSON) and leftover rows from a manual database cleanup that
-  broke a later local migration.
-
-### UI
-
-- Made Claude follow my project's folder structure and put shared components in `common`.
-- Claude's first full test run after the parallel session's work pointed at the wrong API port; five
-  tests failed in setup until the address was set the way the evaluator sets it.
-- The first version of the component refactor changed the layout (padding); made Claude fix it before
-  committing.
-- I chose to keep Playwright traces off instead of the opt-in switch Claude suggested.
+- **No Content-Security-Policy**: Claude added a strict CSP (scripts only from the app, network calls only to the
+  configured API) to prevent an injected script from running or sending the login token to another site.
+- **Clickjacking**: Claude added `frame-ancestors 'none'` and `X-Frame-Options: DENY` to prevent another site from
+  showing the app in a hidden frame and tricking an admin into clicking, for example, "Block".
+- **Missing headers**: Claude added
+  - `X-Content-Type-Options: nosniff` to prevent the browser from running a file as a script when it was sent
+    as another type;
+  - `Referrer-Policy: no-referrer` to prevent page addresses from leaking to other sites through links;
+  - `Permissions-Policy` to prevent the page from using the camera, microphone, location, payment or USB;
+  - HSTS (`Strict-Transport-Security`) to prevent the app from ever being loaded over plain HTTP, where
+    traffic and the token could be intercepted.
+- **Google Fonts**: Claude bundled the font with the app to prevent every visitor's IP address being sent to Google.
+- **Playwright traces**: I had them turned off to prevent tokens and typed passwords being stored in test files.
+- **Logout in one tab**: Claude made all tabs sign out together to prevent other tabs from still showing data after
+  the user signed out.
+- **Idempotency-key fallback**: Claude replaced `Math.random` with `crypto.getRandomValues` to prevent predictable
+  keys.
 
 ## Remaining uncertainty
 
-- Behaviour on the free hosting platform (cold starts, several workers, scheduler timing) is not verified yet.
-- The lockout does not stop password guessing spread across many IPs (documented as deferred).
-- The UI loads as one ~1.1 MB bundle; pages are not loaded on demand.
-- Hosting: not done yet, so cold starts and the hosted security headers are not verified.
+- **Hosted deployment**: headers, page routing, CORS and login were checked by hand on the live URLs, but the
+  Playwright suite runs only against local servers, so the hosted app has no automated test.
+- **Free-tier behaviour over time**: cold starts, the two server workers sharing lockout and rate-limit counts,
+  and the daily cleanup running at start-up have not been observed over several days on the free host.
+- **Distributed password guessing**: the lockout is per username and IP, so guessing spread across many IPs is
+  slowed only by the per-IP rate limit; an account-wide lockout is listed as deferred work.
+- **First load size**: the UI ships as one ~1.1 MB bundle (about 330 KB gzipped), so slow connections wait
+  longer on first load; pages are not loaded on demand.

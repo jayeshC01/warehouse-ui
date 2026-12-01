@@ -31,11 +31,11 @@ Django REST Framework API (gunicorn, several workers when hosted)
 SQLite (local, evaluation)  /  PostgreSQL (hosted)
 ```
 
-- **Chose to keep every business rule in the API, with the UI only mirroring it**, as the brief evaluates
-  backend enforcement and any request that bypasses the UI must get the same rules.
-- **Chose the layered structure of my Spring projects** (`model/{db,request,response,exception,constants}`,
-  `security/`, `services/`, `resources/`), as it is a structure I already maintain: validation, business
-  rules and response shaping each have one place, and internal fields never reach the client.
+- **Chose to enforce every business rule in the API and the database, with the UI only mirroring it**, so a
+  tampered UI or a direct API call can't break the rules.
+- **Chose a layered structure** (`model/{db,request,response,exception,constants}`, `security/`, `services/`,
+  `resources/`), so validation, business rules and response shaping each have one place, and internal fields
+  never reach the client.
 - **Chose hand-written SQL migrations, versioned Flyway style** (`V1.1` … `V1.6`, `V2` … `V4`), over generated
   ones, as the schema is then reviewed as SQL, applied files are never edited (a change gets a new version)
   and the same files run on SQLite and PostgreSQL.
@@ -74,7 +74,7 @@ SQLite (local, evaluation)  /  PostgreSQL (hosted)
 | User administration | ✓ | – | – |
 
 - **Chose to check the role in the API on every request, with the UI only hiding what a role can't use**,
-  as hiding a button is not security and the brief requires backend enforcement.
+  as hiding a button is not security: a tampered UI or a direct request still gets `403`.
 - **Chose to read role and status from the database on every request instead of storing them in the
   token**, so a role change or a block applies immediately, even to a session that is already open.
 - **Chose block over delete for "remove user access"**, as the user's name must stay on the pallets they
@@ -84,8 +84,10 @@ SQLite (local, evaluation)  /  PostgreSQL (hosted)
 
 ## 5. Assumptions
 
-- **Exactly one admin**, created at setup from `EVAL_ADMIN_*`; the API can't create or change admin accounts.
-  The brief's admin manages auditors and technicians, and this way no one can lock the admin out.
+- **Admins can add admins, but admin accounts can't be changed.** The first admin comes from `EVAL_ADMIN_*`;
+  any admin can create another admin, but no admin account can be blocked, have its role changed or its
+  password reset through the API, so admins can't lock each other out. A role change only moves between
+  auditor and technician, so nobody becomes an admin by accident.
 - **Pallet numbers and barcodes are unique among pallets in stock**, stored in upper case, as real pallets are
   reused after leaving and `p-100` and `P-100` are the same label.
 - **An unloaded pallet keeps the code of the location it left from**, as history.
@@ -155,19 +157,28 @@ reach the client.
 - **Chose one transaction per write**, so a failure part-way leaves nothing half-done.
 - **Chose to let database constraints and row locks decide races**, as only the database sees both requests.
   Two loads into one cell → one `201`, one `LOCATION_OCCUPIED`; two unloads → one wins; a login racing a
-  password reset → the login's token never survives the reset. All of these, plus two admins changing one
-  user, `ravi` / `RAVI` created together, a double-clicked load and parallel wrong passwords, are covered by
+  password reset → the login's token never survives the reset. All of these, plus two admin sessions changing
+  one user, `ravi` / `RAVI` created together, a double-clicked load and parallel wrong passwords, are covered by
   threaded tests that CI runs on SQLite and PostgreSQL.
 - **Chose `BEGIN IMMEDIATE` transactions on SQLite (with a 20-second wait)**, as SQLite ignores
   `SELECT ... FOR UPDATE`: each write transaction takes the write lock at its start, so concurrent writes wait
   their turn instead of failing with "database is locked". The SQLite test database is a file, not in-memory,
   so the threaded tests exercise this real locking.
-- **Chose both pessimistic and optimistic locking for two admins changing one user.** The row is locked during
-  the change, and each change sends the `version` the admin saw. The row lock alone only queues the second
-  change, which would still overwrite the first; the version check refuses it (`409 USER_CHANGED`).
+- **Chose both pessimistic and optimistic locking for user changes**, so when two admins (or one admin in two
+  tabs) change the same user at once, one succeeds and the other safely fails instead of overwriting it:
+  - each change sends the `version` its screen loaded;
+  - the row lock (`SELECT ... FOR UPDATE`) makes the second request wait until the first commits;
+  - the first change raises `users.version` by one, so the second request's version no longer matches and it
+    gets `409 USER_CHANGED`; the UI shows "changed by someone else" and reloads the list.
+  - Example: admin A blocks Ravi while admin B, looking at the same screen, changes Ravi's role. A's block is
+    applied; B's change is refused, so Ravi isn't silently re-activated.
+  - The row lock alone would only queue B's change, which would then overwrite A's; the version check is what
+    refuses it.
 - **Chose idempotency keys on create user, load and unload**, as a double click or a retry after a lost
   response must not load twice or create two users; the repeat returns the original response.
   - Keys are scoped per user, so one user's key can never replay another user's response.
+  - Requests are compared by a hash of the method, path and parsed body with sorted keys, so a retry with the
+    same fields in another order is the same request; different data with the same key gets `422`.
   - The key is written inside the operation's transaction, so a failed request stores nothing and can be
     retried with the same key.
   - Keys are kept 24 hours, long enough for any retry, then deleted by the daily cleanup.
@@ -192,8 +203,10 @@ reach the client.
 
 ### API
 
-- **Chose opaque random tokens looked up in the database over JWT**, so logout, block and password reset take
-  effect immediately and the role is always current. Cost: one indexed query per request.
+- **Chose opaque random tokens looked up in the database over JWT**, as JWT suits many services verifying tokens
+  without a shared store, while this is one API on one database that needs immediate logout, blocking and
+  password reset. JWTs would need refresh tokens or a server-side denylist for that; one indexed token lookup
+  per request meets every requirement more simply.
 - **Chose a fixed 1-hour token lifetime**, to keep exposure short if a token leaks; the UI explains the
   sign-out.
 - **Chose the `Authorization` header over a cookie**, as the UI and API are hosted separately: no CSRF risk and
@@ -249,7 +262,8 @@ src/components/<page>/     components used by one page
 src/lib/                   API client, auth, typed API calls, theme
 ```
 
-- **Same layout as my Next.js project, on Vite.** *Why:* a structure I know; pages stay thin.
+- **Pages, shared components and API code in separate folders.** *Why:* pages stay thin and each piece has
+  one obvious place.
 - **Shared building blocks** (`FormDialog`, `QueryContent`, `SectionCard`, `StatusPill`, …). *Why:* every
   dialog and badge behaves the same and a fix is made once.
 - **MUI.** *Why:* accessible, responsive dialogs, drawers and tables out of the box, so time went into the
@@ -261,7 +275,8 @@ src/lib/                   API client, auth, typed API calls, theme
   meets "changes within five seconds" with plain HTTP on any free host. Rejected: WebSockets, which need
   extra server infrastructure.
 - **Own operations update the screen immediately, then refetch.** *Why:* no waiting for the next poll.
-- **Users page doesn't poll.** *Why:* only the one admin changes users.
+- **Users page doesn't poll.** *Why:* user changes are rare; the list refreshes after each change, and a change
+  made from an out-of-date list is refused by the version check.
 - **Colour is never the only signal**: cells say "Free" / "Occupied" / "Transfer" (plus the pallet number
   from 600 px up), A1 has a
   dashed border, a legend is always visible. *Why:* required by the brief; works for colour-blind users.
@@ -271,25 +286,28 @@ src/lib/                   API client, auth, typed API calls, theme
   5×5 grid stays visible on a phone.
 - **Below 600 px the pallet number is hidden on the tile** and shown in the drawer on tap. *Why:* all five
   columns fit a phone screen without overflow; the state text stays visible.
-- **Tested sizes**: the Playwright suite covers phone (390×844: map grid, details drawer, side menu) and
-  desktop (1280×720). 768 px and 1440 px were checked with a one-off scripted run over every page and role
-  (no horizontal scrolling), not by the suite.
+- **Tested sizes** (Playwright): phone 390×844 (map grid, details drawer, side menu), tablet 768×1024 and
+  wide desktop 1440×900 (every page, no sideways scrolling), and desktop 1280×720 for all other tests.
 
 ## 11. Testing approach
 
-- **Playwright tests drive the real UI against the real API** (19 tests, one file per feature). *Why:* the
-  brief evaluates integration, so each test checks what a user sees after a real round trip.
+- **Playwright tests drive the real UI against the real API** (26 tests, one file per feature). *Why:* each
+  test checks what a user sees after a real round trip, so it proves the UI, API and database work together.
 - **Covered**: every role's access including forbidden URLs; load and unload persisting after reload;
   conflict errors; another session's change appearing within 5 s; dashboard matching the API; full user
-  administration; a stale-update conflict; mobile layout.
+  administration; a stale-update conflict; login lockout and rate-limit messages; an ended session returning
+  to login; sign-out across tabs; phone, tablet and wide-desktop layouts.
+- **Rate limiting is tested with a stubbed 429**, and session expiry by revoking the token. *Why:* a real
+  rate limit would block the suite's IP for a minute, and expiry takes an hour; both take the same code path
+  in the UI, and the API behaviour itself is covered by the Django tests.
 - **Changing data is compared against the API, not hard-coded** (dashboard counts, map cells, free
   locations). *Why:* correct whatever earlier runs left behind. The shuttle test asserts the seeded values
   (`SH-01`, Idle, 87%) directly, since no operation changes the shuttle.
 - **Tests create records with unique suffixes and unload what they load.** *Why:* the suite can run twice on
   the same database; verified.
-- **Wrong-password test uses an unknown username.** *Why:* repeated runs never lock a demo account.
+- **Wrong-password and lockout tests use unknown usernames.** *Why:* repeated runs never lock a demo account.
 - **Tests run one at a time.** *Why:* they share one database and 24 cells.
-- **API: chose 63 Django tests, 7 of them threaded concurrency tests, run on SQLite and PostgreSQL in CI**, as
+- **API: chose 66 Django tests, 7 of them threaded concurrency tests, run on SQLite and PostgreSQL in CI**, as
   concurrency bugs only show with real parallel connections.
 - **Chose to add lint, a dependency vulnerability audit and a 90% coverage minimum to CI**, so regressions and
   known-vulnerable packages are caught on every push.
@@ -326,13 +344,30 @@ src/lib/                   API client, auth, typed API calls, theme
 
 - Account-wide lockout across many IPs; common-password blocklist.
 - Sliding session expiry with an idle timeout.
-- More than one admin, managed through the API.
 - Shuttle status changing with operations; pallet edits and moves.
 - Error tracking and metrics with alerts; OpenAPI specification; ETag caching for the polled map.
 - Loading pages on demand to shrink the first download; Server-Sent Events if polling gets costly.
 
 ## 15. Hosting
 
-*To be completed after deployment.* Plan: the UI on a static host that reads `dist/_headers` (Cloudflare
-Pages or Netlify), built with `VITE_API_BASE_URL`; the API on a free web service with managed PostgreSQL and
-`CORS_ALLOWED_ORIGINS` set to the hosted UI.
+| Part | Provider (free) | URL |
+|---|---|---|
+| UI | Cloudflare Workers, static assets | https://warehouse-ui.jayesh01-edu.workers.dev |
+| API | Render web service, this repo's Dockerfile | https://warehouse-api-lst6.onrender.com |
+| Database | Neon PostgreSQL 17, Singapore | private |
+
+- **Cloudflare for the UI.** *Why:* serves `dist/_headers`, so the CSP and other headers apply unchanged;
+  unknown paths fall back to `index.html`; never sleeps. Cloudflare now creates new projects as Workers,
+  which serve static files the same way as Pages.
+- **Render for the API.** *Why:* builds the existing production Docker image straight from GitHub, with
+  HTTPS, on the free plan.
+- **Neon for the database.** *Why:* free PostgreSQL that doesn't expire (Render's free database is deleted
+  after 30 days); same region as the API (Singapore) so queries stay fast.
+- **No release step on the free plan**, so the API starts with `./start.sh`: `migrate`, `seed_demo`, then
+  gunicorn. *Why:* both commands are safe to repeat, so every start leaves the database ready.
+- **Configuration only through environment variables**: `DJANGO_ENV=production`, secret key, `DATABASE_URL`,
+  allowed host, `CORS_ALLOWED_ORIGINS` (the UI URL), and new hosted `EVAL_*` passwords that are not in
+  either repository. The UI is built with `VITE_API_BASE_URL` set to the API URL, which also goes into the
+  CSP.
+- **Limitations**: the API sleeps after about 15 minutes idle (30–60 s first request); Neon pauses when idle
+  (about 1 s). Accepted by the brief; documented in both READMEs.

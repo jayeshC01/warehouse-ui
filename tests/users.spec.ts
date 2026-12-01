@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { apiBaseUrl, apiLogin, credentials, openFromMenu, signIn, signInAs } from './support.ts'
+import { apiBaseUrl, apiLogin, credentials, newTestUsername, openFromMenu, signIn, signInAs } from './support.ts'
 
 async function signInAdminAndOpenUsers(page: Page) {
   await signIn(page, 'ADMIN')
@@ -10,7 +10,7 @@ test('admin creates user, changes role, resets password, blocks and unblocks', a
   await signInAdminAndOpenUsers(page)
 
   const suffix = Date.now().toString(36)
-  const newUsername = `pw_user_${suffix}`
+  const newUsername = newTestUsername()
   const firstPassword = `first-pass-${suffix}-123`
   const resetPassword = `reset-pass-${suffix}-456`
 
@@ -66,10 +66,34 @@ test('admin creates user, changes role, resets password, blocks and unblocks', a
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Dashboard' })).toBeVisible()
 })
 
+test('admin creates another admin who can manage users but cannot be changed', async ({ page }) => {
+  await signInAdminAndOpenUsers(page)
+  const username = newTestUsername()
+  const password = `admin-pass-${Date.now()}`
+
+  await page.getByRole('button', { name: 'Create user' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Username').fill(username)
+  await dialog.getByLabel('Role').click()
+  await page.getByRole('option', { name: 'Admin' }).click()
+  await dialog.getByRole('textbox', { name: 'Password', exact: true }).fill(password)
+  await dialog.getByRole('button', { name: 'Create user' }).click()
+  await expect(page.getByText(`Created admin account "${username}".`)).toBeVisible()
+
+  const row = page.locator(`[data-user="${username}"]`)
+  await expect(row).toContainText('Protected')
+  await expect(row.getByRole('button', { name: 'Block' })).toHaveCount(0)
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Sign out' }).click()
+  await signInAs(page, username, password)
+  await openFromMenu(page, 'Users')
+  await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible()
+})
+
 test('stale user update shows conflict alert and refreshes the user row', async ({ page, request }) => {
   const { token } = await apiLogin(request, 'ADMIN')
   const suffix = Date.now().toString(36)
-  const username = `pw_stale_${suffix}`
+  const username = newTestUsername()
   const createRes = await request.post(`${apiBaseUrl}/api/users/`, {
     headers: { Authorization: `Token ${token}` },
     data: { username, password: `stale-pass-${suffix}-123`, role: 'TECHNICIAN' },

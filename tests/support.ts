@@ -41,3 +41,8 @@ export async function apiLogin(request: APIRequestContext, role: Role) {
   expect(res.ok()).toBeTruthy()
   return (await res.json()) as { token: string }
 }
+
+// Users are listed by name, 20 a page; a falling suffix keeps the newest test user at the top of page 1
+export function newTestUsername(): string {
+  return `aa_pw_${(1e13 - Date.now()).toString(36)}`
+}

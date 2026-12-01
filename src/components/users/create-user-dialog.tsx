@@ -2,8 +2,8 @@ import { MenuItem, TextField } from '@mui/material'
 import { type FormEvent, useRef, useState } from 'react'
 import { newIdempotencyKey } from '../../lib/api-client'
 import {
-  ASSIGNABLE_ROLES,
-  type AssignableRole,
+  CREATABLE_ROLES,
+  type CreatableRole,
   createUser,
   type ManagedUser,
   validatePassword,
@@ -34,7 +34,7 @@ export function CreateUserDialog({ open, onClose, onCreated }: CreateUserDialogP
 
 function CreateUserForm({ onClose, onCreated }: Omit<CreateUserDialogProps, 'open'>) {
   const [username, setUsername] = useState('')
-  const [role, setRole] = useState<AssignableRole>('TECHNICIAN')
+  const [role, setRole] = useState<CreatableRole>('TECHNICIAN')
   const [password, setPassword] = useState('')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [error, setError] = useState<unknown>(null)
@@ -72,7 +72,7 @@ function CreateUserForm({ onClose, onCreated }: Omit<CreateUserDialogProps, 'ope
   return (
     <FormDialogBody
       title="Create user"
-      description="Create an auditor or technician account. Admin accounts cannot be added here."
+      description="Create an auditor, technician or admin account. Admin accounts can't be changed or blocked later."
       confirmLabel="Create user"
       submitting={submitting}
       error={error}
@@ -102,14 +102,14 @@ function CreateUserForm({ onClose, onCreated }: Omit<CreateUserDialogProps, 'ope
             name="role"
             value={role}
             onChange={(e) => {
-              setRole(e.target.value as AssignableRole)
+              setRole(e.target.value as CreatableRole)
               resetKey()
             }}
             fullWidth
             required
             disabled={submitting}
           >
-            {ASSIGNABLE_ROLES.map((item) => (
+            {CREATABLE_ROLES.map((item) => (
               <MenuItem key={item.value} value={item.value}>
                 {item.label}
               </MenuItem>

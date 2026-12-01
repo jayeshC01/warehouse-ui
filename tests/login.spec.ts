@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { signIn } from './support.ts'
+import { apiBaseUrl, signIn } from './support.ts'
 
 test('technician signs in, stays signed in after reload and signs out', async ({ page }) => {
   await page.goto('/')
@@ -67,4 +67,62 @@ test('mobile header opens side-panel navigation from the left menu button', asyn
   await nav.getByRole('link', { name: /Shuttle/ }).click()
   await expect(page.getByRole('heading', { name: 'Shuttle' })).toBeVisible()
   await expect(nav).toHaveCount(0)
+})
+
+test('three wrong passwords lock the username and show the retry time', async ({ page }) => {
+  await page.goto('/login')
+  // Unknown username: the lockout is per username + IP, so no demo account is affected
+  await page.getByLabel('Username').fill(`locked_${Date.now()}`)
+  // The page clears the password after each failure, so it is typed again every time
+  const submit = async () => {
+    await page.getByLabel('Password', { exact: true }).fill('not-the-password')
+    const response = page.waitForResponse((res) => res.url().endsWith('/api/auth/login/') && res.request().method() === 'POST')
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    return (await response).status()
+  }
+  for (let attempt = 1; attempt <= 3; attempt++) expect(await submit()).toBe(401)
+  expect(await submit()).toBe(429)
+  await expect(page.getByRole('alert')).toContainText(/Too many failed login attempts\. Try again in \d+ seconds\./)
+})
+
+test('rate-limited login shows the API message', async ({ page }) => {
+  // Real rate limiting would block the whole suite's IP for a minute, so this response is stubbed
+  await page.route('**/api/auth/login/', (route) =>
+    route.fulfill({
+      status: 429,
+      contentType: 'application/json',
+      headers: { 'Retry-After': '30' },
+      body: JSON.stringify({ code: 'RATE_LIMITED', message: 'Too many requests. Try again in 30 seconds.', requestId: 'pw-test' }),
+    }),
+  )
+  await page.goto('/login')
+  await page.getByLabel('Username').fill('anyone')
+  await page.getByLabel('Password', { exact: true }).fill('any-password-123')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('alert')).toContainText('Too many requests. Try again in 30 seconds.')
+  await expect(page).toHaveURL(/\/login$/)
+})
+
+test('an ended session returns the user to login with a message', async ({ page, request }) => {
+  await signIn(page, 'AUDITOR')
+  // Revoking the token takes the same path as the 1-hour expiry (401 SESSION_EXPIRED)
+  const token = await page.evaluate(() => localStorage.getItem('warehouse.token'))
+  expect(token).toBeTruthy()
+  const logoutRes = await request.post(`${apiBaseUrl}/api/auth/logout/`, { headers: { Authorization: `Token ${token}` } })
+  expect(logoutRes.ok()).toBeTruthy()
+
+  // The map polls every 3 s; the next poll is refused
+  await expect(page).toHaveURL(/\/login$/, { timeout: 10_000 })
+  await expect(page.getByText('Your session has expired. Please log in again.')).toBeVisible()
+})
+
+test('signing out in one tab signs out the other tabs', async ({ page, context }) => {
+  await signIn(page, 'TECHNICIAN')
+  const otherTab = await context.newPage()
+  await otherTab.goto('/shuttle')
+  await expect(otherTab.getByRole('heading', { name: 'Shuttle' })).toBeVisible()
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Sign out' }).click()
+  await expect(otherTab).toHaveURL(/\/login$/)
+  await expect(otherTab.getByText('You were signed out in another tab.')).toBeVisible()
 })
