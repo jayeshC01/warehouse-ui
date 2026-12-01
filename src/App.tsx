@@ -1,16 +1,26 @@
-import { Box, Paper, Typography } from '@mui/material'
-
-declare const __API_BASE_URL__: string // injected by vite.config.ts
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { HomePage } from './app/home/home-page'
+import { LoginPage } from './app/login/login-page'
+import { RequireAuth } from './components/common/require-auth'
+import { useAuth } from './lib/use-auth'
+import { PageLoader } from './components/common/page-loader'
 
 export default function App() {
+  const { loading } = useAuth()
+  if (loading) return <PageLoader />
+
   return (
-    <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '100vh', p: 2 }}>
-      <Paper sx={{ p: 4, maxWidth: 480 }}>
-        <Typography variant="h5" component="h1" gutterBottom>
-          Warehouse
-        </Typography>
-        <Typography color="text.secondary">Project setup. API: {__API_BASE_URL__}</Typography>
-      </Paper>
-    </Box>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/"
+        element={
+          <RequireAuth>
+            <HomePage />
+          </RequireAuth>
+        }
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }
