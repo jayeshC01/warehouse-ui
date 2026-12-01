@@ -4,11 +4,23 @@ React + TypeScript UI for a small warehouse management system: a 5×5 floor (A1�
 load and unload pallets through transfer point A1, auditors inspect occupancy and history, and an admin
 manages user access. The UI talks to a Django REST Framework API.
 
+## Deployed version
+
+| | |
+|---|---|
+| **UI (login page)** | https://warehouse-ui.jayesh01-edu.workers.dev/login |
+| **API** | https://warehouse-api-lst6.onrender.com (health check: [`/health/`](https://warehouse-api-lst6.onrender.com/health/)) |
+| Hosting | UI on Cloudflare Workers (static assets), API on Render (free web service, Docker), PostgreSQL on Neon (free) |
+| Demo usernames | `demo_admin`, `demo_auditor`, `demo_technician`; passwords are submitted separately |
+
+The free API instance sleeps after about 15 minutes without requests. The first request after that takes
+30–60 seconds while it starts; if the login page shows "Cannot reach the server", wait a moment and try
+again (opening the health check link wakes it).
+
 | | |
 |---|---|
 | UI repository | https://github.com/jayeshC01/warehouse-ui |
 | API repository | https://github.com/jayeshC01/warehouse-api ([setup README](https://github.com/jayeshC01/warehouse-api#readme)) |
-| Hosted UI / API / login | *to be added after deployment* |
 | Design and decisions | [DESIGN.md](DESIGN.md) |
 | AI usage | [AI_USAGE.md](AI_USAGE.md) |
 
@@ -85,37 +97,52 @@ playwright.config.ts       Chromium, serial run, list + full JSON reporter
 
 ## Run locally
 
-The UI needs the API running. Start the API first, then the UI.
+The UI needs the API. Start the API first (step 2), then the UI (step 3).
 
-### 1. API (warehouse-api)
+### 1. What you need
 
-Full steps are in the [API README](https://github.com/jayeshC01/warehouse-api#readme). In short:
+- **Installed**: Git, Node.js 20.19+ (UI) and Docker with Docker Compose (API).
+- **Values you provide** (no defaults; nothing secret is in the repositories):
+
+  | Value | Where it goes | Example |
+  |---|---|---|
+  | Three demo usernames and passwords (`EVAL_ADMIN_*`, `EVAL_AUDITOR_*`, `EVAL_TECHNICIAN_*`) | API `.env` (creates the accounts) and UI `.env.local` (used by the tests) | `demo_admin` / a password of 12–128 characters, no spaces |
+  | API address (`VITE_API_BASE_URL`) | UI `.env.local` or shell | `http://127.0.0.1:8000` (the default, so optional) |
+
+  Generate a password with `python3 -c "import secrets; print(secrets.token_urlsafe(18))"`. Use the same
+  values in both repositories. Both files are git-ignored.
+- **Automated evaluation** needs no files: the evaluator sets the same variables in the environment, and
+  shell variables override the files.
+
+### 2. Start the API (Docker Compose)
 
 ```bash
-git clone https://github.com/jayeshC01/warehouse-api.git && cd warehouse-api
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env            # set your own disposable EVAL_* passwords (12–128 chars, no spaces)
-set -a && source .env && set +a
-python manage.py migrate --noinput
-python manage.py seed_demo      # 3 demo accounts from EVAL_*, 21 sample pallets, 7 days of history
-python manage.py runserver 127.0.0.1:8000 --noreload
+git clone https://github.com/jayeshC01/warehouse-api.git
+cd warehouse-api
+cp .env.example .env            # then edit .env: set the six EVAL_* values
+docker compose up --build       # migrates, seeds demo data and serves with gunicorn
 ```
 
-`curl http://127.0.0.1:8000/health/` should return `{"status": "ok"}`. In development the API accepts
-requests from any `localhost` / `127.0.0.1` port, so no CORS setup is needed locally.
+The API runs on http://127.0.0.1:8000, with its SQLite database in a Docker volume. Check it:
+`curl http://127.0.0.1:8000/health/` returns `{"status": "ok"}`. Locally the API accepts requests from any
+`localhost` / `127.0.0.1` port, so no CORS setup is needed. Restarting Compose is safe: migrate and seed
+never duplicate data. To run the API without Docker, see the
+[API README](https://github.com/jayeshC01/warehouse-api#first-time-local-setup).
 
-### 2. UI (this repository)
+### 3. Start the UI
+
+In a second terminal:
 
 ```bash
-git clone https://github.com/jayeshC01/warehouse-ui.git && cd warehouse-ui
+git clone https://github.com/jayeshC01/warehouse-ui.git
+cd warehouse-ui
 npm install
-cp .env.example .env.local      # point VITE_API_BASE_URL at the API, add the same EVAL_* values
+cp .env.example .env.local      # then edit: same EVAL_* values; VITE_API_BASE_URL if the API isn't on :8000
 npm start                       # http://127.0.0.1:5173
 ```
 
-Sign in with one of the demo accounts below. `npm start` honours `HOST` and `PORT`; a busy port is an
-error rather than a silent switch. Variables set in the shell override `.env.local`.
+Open http://127.0.0.1:5173 and sign in with one of the demo usernames and the password you set.
+`npm start` honours `HOST` and `PORT`; a busy port is an error rather than a silent switch.
 
 Other scripts: `npm run build` (type-check and production build into `dist/`), `npm run preview` (serve
 the build with the security headers), `npm run lint`.
@@ -183,14 +210,14 @@ served by `npm run preview` with the security headers on.
 
 ## Known limitations
 
-- Hosting is not set up yet; the hosted URLs above will be added after deployment.
+- The free API host sleeps when idle; the first request afterwards takes 30–60 seconds.
 - The token is kept in `localStorage` so a reload keeps the session. The CSP limits scripts and API
   connections to the app's own origins to reduce the risk; see DESIGN.md.
 - Sessions last a fixed hour with no idle timeout; the UI then returns to login.
 - Updates use polling (map 3 s, dashboard 5 s, shuttle 10 s), not push; free-tier hosts may add delay
   after a cold start.
 - The security headers are sent only when the build is served by a host that reads `dist/_headers`
-  (Cloudflare Pages, Netlify) or by `npm run preview`; the dev server does not send the CSP.
+  (Cloudflare Workers / Pages, Netlify) or by `npm run preview`; the dev server does not send the CSP.
 - The production bundle is a single ~1.1 MB file (about 330 KB gzipped); pages are not loaded on demand.
 - Tests leave the users they create in the database (see Test data).
 - API limitations (lockout across many IPs, single admin) are listed in the API README and DESIGN.md.
